@@ -105,6 +105,11 @@
 
 /* ---------- Lesson player / shared trainer layout ----------------------------- */
 .lrn-player { --board-chrome: 150px; }
+/* The lesson board has no player bars above and below it, so the side panel matches the board's height instead of
+   the default board + two player bars (which pushed Back/Next below the bottom of a 720px screen). */
+@media (min-width: 861px) {
+  .lrn-player .game-panel { height: max(420px, var(--board-size)); }
+}
 .lrn-player-top { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-6) 0; max-width: 1400px; margin: 0 auto; }
 .lrn-player-top .breadcrumbs { flex: 1; min-width: 0; }
 .lrn-player-top .progress { flex: 0 1 260px; }
