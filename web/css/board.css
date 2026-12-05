@@ -393,3 +393,19 @@
 }
 .gm-ml-dot.small { width: 8px; height: 8px; font-size: 0; }
 .gm-ml-dot.emoji { background: transparent; font-size: 11px; letter-spacing: 0; }
+
+/* MoveList as one sideways-scrolling line on narrow screens. Opt in with class "gm-ml-strip-narrow" on the
+   MoveList container (the game screens use it so the board can keep the full width and the controls stay on screen). */
+@media (max-width: 860px) {
+  .gm-ml-strip-narrow .gm-movelist {
+    display: flex; align-items: center;
+    height: auto; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; scroll-padding-inline: var(--sp-2, 8px);
+  }
+  .gm-ml-strip-narrow .gm-movelist::-webkit-scrollbar { display: none; }
+  .gm-ml-strip-narrow .gm-ml-row { display: inline-flex; flex: none; align-items: center; gap: 2px; min-height: 44px; padding: 0 2px; background: none; }
+  .gm-ml-strip-narrow .gm-ml-num { padding-left: 6px; }
+  .gm-ml-strip-narrow .gm-ml-move { min-height: 36px; margin: 0; }
+  .gm-ml-strip-narrow .gm-ml-move.empty { display: none; }
+  .gm-ml-strip-narrow .gm-ml-empty { padding: var(--sp-2, 8px); }
+}
