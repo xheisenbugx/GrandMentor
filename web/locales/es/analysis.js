@@ -41,6 +41,9 @@ export default {
     emptyHint: 'Si juegas algo distinto desde una posición anterior, se crea una variante.',
     promote: 'Subir variante',
     deleteFromHere: 'Borrar desde aquí',
+    deleteTitle: '¿Borrar estas jugadas?',
+    deleteMessage: { one: 'Se borrará {count} jugada. No se puede deshacer.', other: 'Se borrarán {count} jugadas: esta y todas las que siguen, variantes incluidas. No se puede deshacer.' },
+    deleteConfirm: 'Borrar',
     full: 'Este análisis es muy grande — borra algunas variantes para añadir más jugadas.',
   },
 

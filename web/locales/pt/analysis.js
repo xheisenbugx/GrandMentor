@@ -41,6 +41,9 @@ export default {
     emptyHint: 'Jogar um lance diferente a partir de uma posição anterior cria uma variante.',
     promote: 'Promover variante',
     deleteFromHere: 'Apagar daqui em diante',
+    deleteTitle: 'Apagar estes lances?',
+    deleteMessage: { one: 'Será apagado {count} lance. Não é possível desfazer.', other: 'Serão apagados {count} lances: este e todos os seguintes, incluindo variantes. Não é possível desfazer.' },
+    deleteConfirm: 'Apagar',
     full: 'Esta análise está muito grande — apague algumas variantes para adicionar mais lances.',
   },
 

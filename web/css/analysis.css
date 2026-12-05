@@ -341,6 +341,12 @@
    ====================================================================== */
 @media (max-width: 860px) {
   .analysis-page .game-panel, .review-layout .game-panel { min-height: 560px; }
+  /* The panel is long on phones (graph, coach, moves); keep the move buttons reachable at the bottom of the screen
+     while it is in view instead of at the very end of the panel. */
+  .analysis-page .game-panel > .toolbar, .review-layout .game-panel > .toolbar {
+    position: sticky; bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px) + var(--sp-2)); z-index: var(--z-sticky);
+    background: var(--surface-2); box-shadow: var(--shadow-md);
+  }
   .an-actions { grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); }
   .an-act span { display: none; }
   .rv-acc-ring { width: 72px; height: 72px; }

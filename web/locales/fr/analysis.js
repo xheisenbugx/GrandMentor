@@ -41,6 +41,9 @@ export default {
     emptyHint: 'Jouer un autre coup depuis une position antérieure crée une variante.',
     promote: 'Promouvoir la variante',
     deleteFromHere: 'Supprimer à partir d’ici',
+    deleteTitle: 'Supprimer ces coups ?',
+    deleteMessage: { one: '{count} coup sera supprimé. Impossible d’annuler.', other: '{count} coups seront supprimés : celui-ci et tous les suivants, variantes comprises. Impossible d’annuler.' },
+    deleteConfirm: 'Supprimer',
     full: 'Cette analyse est très grande — supprime quelques variantes pour ajouter des coups.',
   },
 

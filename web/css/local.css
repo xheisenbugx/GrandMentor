@@ -108,7 +108,10 @@
 .lc-resume-title { overflow-wrap: anywhere; line-height: var(--lh-tight); }
 
 /* ------------------------------------------------------------- In game */
-.lc-game .game-panel { height: auto; min-height: max(420px, calc(var(--board-size) + 2 * 44px + 2 * var(--sp-2))); }
+/* Same as the bot game: the panel is as tall as the board column and the move list scrolls inside it, so the
+   controls stay on screen however long the game gets. */
+.lc-game .game-panel { height: max(420px, calc(var(--board-size) + 2 * 44px + 2 * var(--sp-2))); min-height: 0; }
+.lc-game .game-panel > .panel.grow { min-height: 180px; }
 
 .lc-bar { padding: 0 var(--sp-2); border-radius: var(--r-md); transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 .lc-bar.is-turn { background: var(--primary-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
@@ -213,20 +216,58 @@
   .lc-setup-head { padding: var(--sp-3) var(--sp-4); }
   .lc-setup-scroll { padding: var(--sp-3) var(--sp-4); }
   .lc-setup-foot { bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); }
-  .lc-game .game-panel { min-height: 0; }
+  .lc-game .game-panel { height: auto; min-height: 0; }
+  .lc-game .game-panel > .panel.grow { min-height: 0; }
   /* The turn banner sits right under the board on phones. */
   .lc-turn { min-height: 60px; padding: var(--sp-2) var(--sp-3); }
   .lc-turn-title { font-size: var(--fs-md); }
   .lc-avatar.turn { --size: 38px; }
   .lc-actions { grid-template-columns: repeat(6, 1fr); }
   .lc-action { min-height: 52px; padding: 4px 2px; }
-  .lc-moves { max-height: 200px; }
+  .lc-moves { min-height: 0; flex: none; padding: var(--sp-1) var(--sp-2); }
+}
+/* Portrait phones and tablets: same board cap as the bot game (play.css) so the controls stay above the bottom bar.
+   The phone and short-phone rules below only change the reserve and the floor. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .lc-game, .app.sidebar-collapsed .lc-game {
+    --board-fit-w: calc(100vw - var(--evalbar-w) - var(--board-gap) - 2 * var(--sp-3));
+    --game-panel-reserve: 340px;
+    --board-floor: 300px;
+    --board-size: max(min(var(--board-fit-w), var(--board-floor)), min(var(--board-fit-w), calc(100dvh - var(--bottombar-h) - var(--board-chrome) - var(--game-panel-reserve))));
+  }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .lc-game, .app.sidebar-collapsed .lc-game { --game-panel-reserve: 280px; }
 }
 @media (max-width: 560px) {
   .lc-actions { grid-template-columns: repeat(3, 1fr); }
   .lc-player-side { display: none; }
   .lc-go-players { gap: var(--sp-3); }
   .lc-go-player { min-width: 72px; }
+  /* Phones: the board is full width and the turn banner sits under it, so drop the "Moves" title row (the move strip
+     speaks for itself) and put the six controls on one icon row (labels stay for screen readers and as tooltips).
+     This keeps the controls above the bottom bar without scrolling the page. */
+  .lc-game .lc-panel-head { display: none; }
+  .lc-game .lc-actions { grid-template-columns: repeat(6, 1fr); }
+  .lc-game .lc-action { min-height: 44px; }
+  .lc-game .lc-action span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
+/* Short phones (iPhone SE class): during normal play the turn banner only repeats the "To move" pill on the player
+   bar, so hide it visually (it stays in place for screen readers, it is the live region that announces turns). It
+   still shows for check, game over and browsing, as one line. The panel uses the full width so nothing wraps, and
+   the board may shrink, never below 240px. */
+@media (max-width: 560px) and (max-height: 760px) and (orientation: portrait) {
+  .lc-game .game-panel { max-width: none; }
+  .lc-game .lc-turn { min-height: 0; padding-block: var(--sp-1); }
+  .lc-game .lc-turn .lc-turn-sub, .lc-game .lc-turn .lc-avatar.turn { display: none; }
+  .lc-game .lc-turn:is(.is-white, .is-black):not(.check) {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0; min-height: 0; box-shadow: none;
+  }
+  .lc-game, .app.sidebar-collapsed .lc-game { --game-panel-reserve: 212px; --board-floor: 240px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lc-turn.pop { animation: none; }

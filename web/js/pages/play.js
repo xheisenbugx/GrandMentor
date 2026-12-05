@@ -692,9 +692,18 @@ function renderSetup(host, ctx, { preselectId, onPlay, onResume }) {
   renderHero();
   refreshTiles();
   refreshOptions();
-  // Bring the selected tile into view inside the scroll area.
+  // Bring the selected bot into view inside the scrolling setup panel (desktop). On narrow screens the panel does not
+  // scroll and scrollIntoView would scroll the whole page past the title, so the page is left at the top.
   // (Not for a custom position: its card at the top must stay visible.)
-  if (!ctx.custom && !ctx.practice) bag.raf(() => { const t = tileById.get(state.botId); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' }); });
+  if (!ctx.custom && !ctx.practice) bag.raf(() => {
+    const tile = tileById.get(state.botId);
+    const scroller = tile && tile.closest('.play-setup-scroll');
+    if (!scroller || scroller.scrollHeight <= scroller.clientHeight) return;
+    const top = tile.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    if (top < scroller.scrollTop || top + tile.offsetHeight > scroller.scrollTop + scroller.clientHeight) {
+      scroller.scrollTop = Math.max(0, top - (scroller.clientHeight - tile.offsetHeight) / 2);
+    }
+  });
 
   bag.on(window, 'keydown', (e) => {
     if (e.key === 'Enter' && shortcutAllowed(e) && document.activeElement === document.body) play();
@@ -845,7 +854,7 @@ function buildGame(bag, host, ctx, cfg, { onNewBot, onRematch }) {
   const coachText = h('div', { class: 'bubble bubble-mentor coach-text md' });
   const coachBox = h('div', { class: 'coach-box mentor-row', hidden: true },
     h('div', { class: 'avatar avatar-sm avatar-round coach-avatar', 'aria-hidden': 'true' }, '🎓'), coachText);
-  const moveListEl = h('div', { class: 'panel-body play-moves' });
+  const moveListEl = h('div', { class: 'panel-body play-moves gm-ml-strip-narrow' });
   const navBtn = (ic, label, fn) => h('button', { type: 'button', class: 'btn btn-ghost btn-icon', 'aria-label': label, 'data-tooltip': label, html: icon(ic), onClick: fn });
   const nav = {
     first: navBtn('first', t('play.nav.first'), () => goto(0)),
@@ -856,7 +865,7 @@ function buildGame(bag, host, ctx, cfg, { onNewBot, onRematch }) {
   const liveChip = h('button', { type: 'button', class: 'btn btn-sm btn-secondary live-chip', hidden: true, onClick: () => goto(plies()), html: icon('play', { size: 14 }) + `<span>${escapeHtml(t('play.nav.backToGame'))}</span>` });
   const navBar = h('div', { class: 'toolbar play-nav' }, nav.first, nav.prev, liveChip, h('div', { class: 'spacer' }), nav.next, nav.last);
 
-  const actionBtn = (ic, label, fn, extra = '') => h('button', { type: 'button', class: `btn btn-secondary play-action ${extra}`.trim(), onClick: fn, html: icon(ic) + `<span>${escapeHtml(label)}</span>` });
+  const actionBtn = (ic, label, fn, extra = '') => h('button', { type: 'button', class: `btn btn-secondary play-action ${extra}`.trim(), title: label, onClick: fn, html: icon(ic) + `<span>${escapeHtml(label)}</span>` });
   const acts = {
     hint: actionBtn('hint', t('play.actions.hint'), () => onHint(), 'act-hint'),
     takeback: actionBtn('undo', t('play.actions.takeback'), () => onTakeback()),

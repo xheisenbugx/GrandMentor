@@ -494,7 +494,7 @@ function buildGame(bag, host, ctx, cfg, { onNewGame, onRematch }) {
   const main = h('div', { class: 'game-main' });
 
   const turnEl = h('div', { class: 'lc-turn', role: 'status', 'aria-live': 'polite' });
-  const moveListEl = h('div', { class: 'panel-body lc-moves' });
+  const moveListEl = h('div', { class: 'panel-body lc-moves gm-ml-strip-narrow' });
   const navBtn = (ic, label, fn) => h('button', { type: 'button', class: 'btn btn-ghost btn-icon', 'aria-label': label, 'data-tooltip': label, html: icon(ic), onClick: fn });
   const nav = {
     first: navBtn('first', t('local.nav.first'), () => goto(0)),
@@ -508,7 +508,7 @@ function buildGame(bag, host, ctx, cfg, { onNewGame, onRematch }) {
     g.tc.id !== 'none' ? h('span', { class: 'badge', html: icon('clock', { size: 12 }) + ' ' + escapeHtml(tcLabel(g.tc)) }) : null,
     g.startFen !== START_FEN ? h('span', { class: 'badge badge-info' }, t('local.game.customBadge')) : null);
 
-  const actionBtn = (ic, label, fn, extra = '') => h('button', { type: 'button', class: `btn btn-secondary lc-action ${extra}`.trim(), onClick: fn, html: icon(ic) + `<span>${escapeHtml(label)}</span>` });
+  const actionBtn = (ic, label, fn, extra = '') => h('button', { type: 'button', class: `btn btn-secondary lc-action ${extra}`.trim(), title: label, onClick: fn, html: icon(ic) + `<span>${escapeHtml(label)}</span>` });
   const acts = {
     takeback: actionBtn('undo', t('local.actions.takeback'), () => onTakeback()),
     draw: actionBtn('handshake', t('local.actions.draw'), () => onOfferDraw()),

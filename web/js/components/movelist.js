@@ -66,6 +66,19 @@ export class MoveList {
     });
 
     this._renderAll();
+
+    // When the list gets its final size later (a resumed game, a panel that opens, a phone turning), bring the
+    // current move back into view.
+    this._lastSize = '';
+    this._resizeObs = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      if (this._destroyed) return;
+      const size = `${this.el.clientWidth}x${this.el.clientHeight}`;
+      if (size === this._lastSize) return;
+      this._lastSize = size;
+      const cur = this._current > 0 ? this._cells[this._current - 1] : null;
+      if (cur) this._scrollTo(cur, true);
+    }) : null;
+    if (this._resizeObs) this._resizeObs.observe(el);
   }
 
   /**
@@ -225,23 +238,47 @@ export class MoveList {
     });
   }
 
+  /**
+   * The element that actually scrolls and in which direction: the list itself, or its container when the container
+   * has no fixed height (then `height: 100%` on the list resolves to auto and the container's own overflow scrolls).
+   * Sideways for the one-line strip on narrow screens (.gm-ml-strip-narrow). Never the page.
+   */
+  _scroller() {
+    for (const node of [this.root, this.el]) {
+      const cs = getComputedStyle(node);
+      if (node.scrollWidth > node.clientWidth && (cs.overflowX === 'auto' || cs.overflowX === 'scroll')) {
+        return { node, axis: 'x' };
+      }
+      if (node.scrollHeight > node.clientHeight && (cs.overflowY === 'auto' || cs.overflowY === 'scroll')) {
+        return { node, axis: 'y' };
+      }
+    }
+    return null;
+  }
+
   /** Scroll only the list (never the page) so the current move is visible. */
   _scrollTo(cell, instant) {
-    const root = this.root;
-    if (root.scrollHeight <= root.clientHeight) return;
+    const found = this._scroller();
+    if (!found) return;
+    const { node: root, axis } = found;
+    const behavior = instant ? 'auto' : 'smooth';
     if (!cell) {
-      if (this._current === 0) root.scrollTo({ top: 0, behavior: instant ? 'auto' : 'smooth' });
+      if (this._current === 0) root.scrollTo(axis === 'x' ? { left: 0, behavior } : { top: 0, behavior });
       return;
     }
-    const row = cell.closest('.gm-ml-row') || cell;
-    const y = row.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-    const pad = row.offsetHeight;
-    let target = null;
-    if (y - pad < root.scrollTop) target = Math.max(0, y - pad);
-    else if (y + row.offsetHeight + pad > root.scrollTop + root.clientHeight) {
-      target = y + row.offsetHeight + pad - root.clientHeight;
-    }
-    if (target !== null) root.scrollTo({ top: target, behavior: instant ? 'auto' : 'smooth' });
+    const target = axis === 'x' ? cell : (cell.closest('.gm-ml-row') || cell);
+    const box = target.getBoundingClientRect();
+    const view = root.getBoundingClientRect();
+    const start = axis === 'x' ? box.left - view.left + root.scrollLeft : box.top - view.top + root.scrollTop;
+    const size = axis === 'x' ? box.width : box.height;
+    const viewSize = axis === 'x' ? root.clientWidth : root.clientHeight;
+    const pos = axis === 'x' ? root.scrollLeft : root.scrollTop;
+    // One item of context around the current move, less when the list only has room for one or two.
+    const pad = Math.max(0, Math.min(size, (viewSize - size) / 2));
+    let to = null;
+    if (start - pad < pos) to = Math.max(0, start - pad);
+    else if (start + size + pad > pos + viewSize) to = start + size + pad - viewSize;
+    if (to !== null) root.scrollTo(axis === 'x' ? { left: to, behavior } : { top: to, behavior });
   }
 
   destroy() {
@@ -249,6 +286,8 @@ export class MoveList {
     this._destroyed = true;
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = 0;
+    if (this._resizeObs) this._resizeObs.disconnect();
+    this._resizeObs = null;
     this.root.removeEventListener('click', this._onClick);
     if (this._offSettings) this._offSettings();
     this._offSettings = null;

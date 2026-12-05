@@ -41,6 +41,9 @@ export default {
     emptyHint: 'Spielst du in einer früheren Stellung einen anderen Zug, entsteht eine Variante.',
     promote: 'Variante hochstufen',
     deleteFromHere: 'Ab hier löschen',
+    deleteTitle: 'Diese Züge löschen?',
+    deleteMessage: { one: '{count} Zug wird gelöscht. Das lässt sich nicht rückgängig machen.', other: '{count} Züge werden gelöscht: dieser und alle folgenden, Varianten eingeschlossen. Das lässt sich nicht rückgängig machen.' },
+    deleteConfirm: 'Löschen',
     full: 'Diese Analyse ist sehr groß – lösche einige Varianten, um weitere Züge hinzuzufügen.',
   },
 
