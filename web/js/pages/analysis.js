@@ -6,7 +6,7 @@
 import { Chess, validateFen } from '../../vendor/chess.js';
 import { api, qs, isAbort, EngineClient } from '../api.js';
 import {
-  h, icon, toast, modal, formatScore, copyText, disposables, debounce, formatSan, shortcutAllowed,
+  h, icon, toast, modal, confirmDialog, formatScore, copyText, disposables, debounce, formatSan, shortcutAllowed,
 } from '../ui.js';
 import { getSettings, onSettingsChange } from '../settings.js';
 import { Board } from '../components/board.js';
@@ -442,8 +442,21 @@ export async function mount(root, { query = {} } = {}) {
   function promoteCur() {
     if (state.tree.promote(state.cur)) { renderTree(); renderVarActions(); persist(); }
   }
-  function deleteCur() {
-    const parent = state.tree.remove(state.cur);
+  async function deleteCur() {
+    const node = state.cur;
+    if (!node.parent) return;
+    // Deleting removes this move and everything after it (main line included) with no undo: ask first unless it is
+    // a single move.
+    let count = 0;
+    for (const stack = [node]; stack.length;) { const n = stack.pop(); count += 1; stack.push(...n.children); }
+    if (count > 1) {
+      const ok = await confirmDialog({
+        title: t('analysis.tree.deleteTitle'), message: t('analysis.tree.deleteMessage', { count }),
+        confirmLabel: t('analysis.tree.deleteConfirm'), danger: true,
+      });
+      if (!ok || bag.disposed || state.cur !== node) return;
+    }
+    const parent = state.tree.remove(node);
     goTo(parent, { animate: false, rebuild: true });
     persist();
   }

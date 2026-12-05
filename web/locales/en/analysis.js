@@ -41,6 +41,9 @@ export default {
     emptyHint: 'Playing a different move from an earlier position creates a variation.',
     promote: 'Promote variation',
     deleteFromHere: 'Delete from here',
+    deleteTitle: 'Delete these moves?',
+    deleteMessage: { one: 'This removes {count} move. It can’t be undone.', other: 'This removes {count} moves: this one and every move after it, variations included. It can’t be undone.' },
+    deleteConfirm: 'Delete',
     full: 'This analysis is very large — delete some variations to add more moves.',
   },
 
