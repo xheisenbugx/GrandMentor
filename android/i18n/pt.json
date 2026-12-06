@@ -1,0 +1,10 @@
+{
+  "android.placeholder.desc": "Esta parte do GrandMentor ainda está sendo preparada para Android. Tudo o que você faz nas outras seções fica salvo neste aparelho.",
+  "android.placeholder.title": "Em breve",
+  "android.settings.clearData.button": "Limpar dados deste dispositivo",
+  "android.settings.clearData.confirmButton": "Limpar",
+  "android.settings.clearData.confirmMessage": "Isso remove as preferências do GrandMentor e qualquer estado em andamento salvo neste dispositivo. Suas partidas, problemas e lições não são afetados.",
+  "android.settings.clearData.confirmTitle": "Limpar as preferências do app?",
+  "android.settings.clearData.desc": "Esquece as preferências e o estado em andamento salvos no app. Suas partidas e seu progresso são mantidos.",
+  "android.settings.themeSystem": "Sistema"
+}

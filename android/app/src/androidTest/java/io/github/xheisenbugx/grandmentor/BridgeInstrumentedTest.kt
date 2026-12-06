@@ -26,34 +26,44 @@ class BridgeInstrumentedTest {
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as GrandMentorApp
 
     private fun ready() = runBlocking {
-        withTimeout(30_000) { app.backend.state.first { it !is BackendState.Starting } }
+        withTimeout(30_000) { app.services.backend.state.first { it !is BackendState.Starting } }
     }
 
     @Test fun startsAndServesTheApi() = runBlocking {
         val s = ready()
         assertTrue("backend: $s", s is BackendState.Ready)
-        val health: Health = app.backend.api.get("/api/health")
+        val health: Health = app.services.backend.api.get("/api/health")
         assertTrue(health.ok)
         assertTrue(health.engines >= 1)
-        val bots: List<Bot> = app.backend.api.get("/api/bots")
+        val bots: List<Bot> = app.services.backend.api.get("/api/bots")
         assertTrue(bots.size >= 5)
     }
 
     @Test fun apiIsLocalized() = runBlocking {
         ready()
-        val before = app.language.value
+        val before = app.services.settings.value.language
         try {
-            app.setLanguage(Language.En)
-            val en = app.backend.api.call("GET", "/api/games/999999")
-            app.setLanguage(Language.Es)
-            val es = app.backend.api.call("GET", "/api/games/999999")
+            app.services.settings.update { it.copy(language = "en") }
+            app.language.first { it == Language.En }
+            val en = app.services.backend.api.call("GET", "/api/games/999999")
+            app.services.settings.update { it.copy(language = "es") }
+            app.language.first { it == Language.Es }
+            val es = app.services.backend.api.call("GET", "/api/games/999999")
             assertEquals(404, en.status)
             assertEquals(404, es.status)
             // Same error, in the request language.
             assertNotEquals(errorText(en), errorText(es))
         } finally {
-            app.setLanguage(before)
+            app.services.settings.update { it.copy(language = before) }
         }
+    }
+
+    @Test fun chessRulesRunNatively() {
+        val g = io.github.xheisenbugx.grandmentor.chess.Game.of(moves = listOf("e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"))!!
+        assertEquals(7, g.ply)
+        assertTrue(g.state.checkmate)
+        assertEquals("Qxf7#", g.history.last().san)
+        assertEquals(20, io.github.xheisenbugx.grandmentor.chess.Game.of()!!.legal.size)
     }
 
     @Test fun liveAnalysisFindsAMove() = runBlocking {
