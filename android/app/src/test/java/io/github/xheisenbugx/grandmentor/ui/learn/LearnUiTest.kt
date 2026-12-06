@@ -1,6 +1,13 @@
 package io.github.xheisenbugx.grandmentor.ui.learn
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -11,6 +18,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -160,5 +168,51 @@ class LearnUiTest {
     @Test fun filterChipReportsSelection() {
         show { FilterChip("All themes", active = true, onClick = {}) }
         compose.onNodeWithText("All themes").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+    }
+
+    @Test fun keyboardHintHiddenWithoutHardwareKeyboard() {
+        show { if (hasHardwareKeyboard()) Text("Keys hint") }
+        compose.onAllNodesWithText("Keys hint").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "keysexposed-qwerty")
+    fun keyboardHintShownWithHardwareKeyboard() {
+        show { if (hasHardwareKeyboard()) Text("Keys hint") }
+        compose.onNodeWithText("Keys hint").assertIsDisplayed()
+    }
+
+    @Test fun minMiddleColumnKeepsTheMiddleTall() {
+        show {
+            Box(Modifier.width(300.dp).height(400.dp)) {
+                MinMiddleColumn(
+                    middleMin = 200.dp,
+                    gap = 12.dp,
+                    top = { Box(Modifier.fillMaxWidth().height(900.dp).testTag("top")) },
+                    middle = { Box(Modifier.fillMaxWidth().testTag("middle")) },
+                    bottom = { Box(Modifier.fillMaxWidth().height(60.dp).testTag("bottom")) },
+                )
+            }
+        }
+        val mid = compose.onNodeWithTag("middle").getUnclippedBoundsInRoot()
+        val h = mid.bottom - mid.top
+        assertTrue("middle height $h", h >= 200.dp)
+        assertEquals(400.dp, compose.onNodeWithTag("bottom").getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test fun minMiddleColumnGivesSpareSpaceToTheMiddle() {
+        show {
+            Box(Modifier.width(300.dp).height(400.dp)) {
+                MinMiddleColumn(
+                    middleMin = 200.dp,
+                    gap = 0.dp,
+                    top = { Box(Modifier.fillMaxWidth().height(100.dp)) },
+                    middle = { Box(Modifier.fillMaxWidth().testTag("middle")) },
+                    bottom = { Box(Modifier.fillMaxWidth().height(50.dp)) },
+                )
+            }
+        }
+        val mid = compose.onNodeWithTag("middle").getUnclippedBoundsInRoot()
+        assertEquals(250.dp, mid.bottom - mid.top)
     }
 }

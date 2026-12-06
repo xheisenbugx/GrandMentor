@@ -586,3 +586,50 @@ fun DecoratedCard(
         Column(Modifier.fillMaxWidth().drawBehind(decor).padding(padding), content = content)
     }
 }
+
+/**
+ * True when a hardware keyboard is attached and open. Keyboard hints (web "Keys: …" lines) are shown
+ * only then, because on a touch-only device the shortcuts can't be used.
+ */
+@Composable
+fun hasHardwareKeyboard(): Boolean {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    return cfg.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY &&
+        cfg.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_YES
+}
+
+/**
+ * A column of three parts in a bounded height: [bottom] keeps its natural height, [middle] always
+ * gets at least [middleMin], and [top] gets what is left (up to its natural height; it should scroll
+ * when it has more). Whatever space [top] does not use goes to [middle].
+ */
+@Composable
+fun MinMiddleColumn(
+    middleMin: Dp,
+    gap: Dp,
+    top: @Composable () -> Unit,
+    middle: @Composable () -> Unit,
+    bottom: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.ui.layout.Layout(contents = listOf(top, middle, bottom), modifier = modifier) { (tm, mm, bm), c ->
+        val w = c.maxWidth
+        val g = gap.roundToPx()
+        val minMid = middleMin.roundToPx()
+        val loose = androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w)
+        val bp = bm.map { it.measure(loose) }
+        val bh = bp.maxOfOrNull { it.height } ?: 0
+        val bounded = c.hasBoundedHeight
+        val topMax = if (bounded) (c.maxHeight - bh - minMid - 2 * g).coerceAtLeast(0) else androidx.compose.ui.unit.Constraints.Infinity
+        val tp = tm.map { it.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = topMax)) }
+        val th = tp.maxOfOrNull { it.height } ?: 0
+        val mh = if (bounded) (c.maxHeight - th - bh - 2 * g).coerceAtLeast(0) else minMid
+        val mp = mm.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(w, mh)) }
+        val h = if (bounded) c.maxHeight else th + mh + bh + 2 * g
+        layout(w, h) {
+            tp.forEach { it.place(0, 0) }
+            mp.forEach { it.place(0, th + g) }
+            bp.forEach { it.place(0, th + g + mh + g) }
+        }
+    }
+}

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -521,31 +522,52 @@ private fun ClassicBoard(p: ClassicPlayer, side: Dp) {
 @Composable
 private fun ClassicPanel(p: ClassicPlayer, modifier: Modifier, wide: Boolean) {
     val c = gm
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-        if (!wide) Controls(p)
-        // On wide screens the narration and the moves share the column height, so neither can squeeze the other to nothing.
-        Narration(p, if (wide) Modifier.weight(1f, fill = false).heightIn(max = 340.dp) else Modifier, wide)
-        Panel(if (wide) Modifier.weight(1f) else Modifier) {
-            Moments(p, wide)
-            HorizontalDivider(color = c.divider, thickness = 1.dp)
-            MoveList(
-                p.line.sans.map { ListedMove(it) }, p.cur, { ply -> p.userGo(ply) },
-                if (wide) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth(),
-                strip = !wide,
-            )
-        }
-        if (wide) {
+    val moves = p.line.sans.map { ListedMove(it) }
+    if (!wide) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
             Controls(p)
-            Text(t("classics.player.keysHelp"), fontSize = FontSize.xs, color = c.textSubtle)
+            Narration(p)
+            Panel {
+                Moments(p)
+                if (p.chips.isNotEmpty()) HorizontalDivider(color = c.divider, thickness = 1.dp)
+                MoveList(moves, p.cur, { ply -> p.userGo(ply) }, Modifier.fillMaxWidth(), strip = true)
+            }
         }
+        return
     }
+    // Wide: the narration and key moments scroll above a move list that always keeps ~6 rows.
+    val scroll = rememberScrollState()
+    LaunchedEffect(p.cur, p.activeQ?.q?.ply) { scroll.scrollTo(0) }
+    val keyboard = hasHardwareKeyboard()
+    MinMiddleColumn(
+        middleMin = 200.dp,
+        gap = Space.s3,
+        modifier = modifier,
+        top = {
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+                Narration(p)
+                if (p.chips.isNotEmpty()) Panel { Moments(p) }
+            }
+        },
+        middle = {
+            Panel(Modifier.fillMaxSize()) {
+                MoveList(moves, p.cur, { ply -> p.userGo(ply) }, Modifier.weight(1f).fillMaxWidth())
+            }
+        },
+        bottom = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+                Controls(p)
+                if (keyboard) Text(t("classics.player.keysHelp"), fontSize = FontSize.xs, color = c.textSubtle)
+            }
+        },
+    )
 }
 
 @Composable
-private fun Narration(p: ClassicPlayer, modifier: Modifier, wide: Boolean) {
+private fun Narration(p: ClassicPlayer) {
     val c = gm
     val a = p.activeQ
-    Panel(modifier) {
+    Panel {
         PanelHeader {
             Avatar("🎓", size = 28)
             Column(Modifier.weight(1f)) {
@@ -563,10 +585,8 @@ private fun Narration(p: ClassicPlayer, modifier: Modifier, wide: Boolean) {
         }
         val label = t("classics.player.progressAria")
         ProgressBar(if (p.n == 0) 0f else p.cur.toFloat() / p.n, Modifier.semantics { contentDescription = label }, height = 3.dp)
-        val scroll = rememberScrollState()
-        LaunchedEffect(p.cur, a?.q?.ply) { scroll.scrollTo(0) }
         Column(
-            (if (wide) Modifier.weight(1f, fill = false).verticalScroll(scroll) else Modifier)
+            Modifier
                 .padding(Space.s3)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(Space.s3),
@@ -693,15 +713,11 @@ private fun QuestionView(p: ClassicPlayer, a: ClassicQ) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Moments(p: ClassicPlayer, wide: Boolean) {
+private fun Moments(p: ClassicPlayer) {
     val c = gm
     val chips = p.chips
     if (chips.isEmpty()) return
-    // Wide panel: cap the chips so the move list below always keeps room; the chips scroll.
-    Column(
-        (if (wide) Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()) else Modifier).padding(Space.s3),
-        verticalArrangement = Arrangement.spacedBy(Space.s2),
-    ) {
+    Column(Modifier.padding(Space.s3), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(GmIcons.icon("star"), null, tint = c.textSubtle, modifier = Modifier.size(14.dp))
             Text(t("classics.player.keyMoments").uppercase(), fontSize = FontSize.xs, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = c.textSubtle)

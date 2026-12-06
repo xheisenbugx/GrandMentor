@@ -612,7 +612,7 @@ private fun IntroPanel(g: DrillGame) {
     DrillOptions(g)
     BestsBlock(g)
     GmButton(t("drills.start"), { g.startRun() }, kind = ButtonKind.Primary, size = ButtonSize.Large, icon = GmIcons.icon("play-circle"), block = true)
-    Text(t("drills.kbd.${g.kbdKind()}"), fontSize = FontSize.xs, color = c.textSubtle)
+    if (hasHardwareKeyboard()) Text(t("drills.kbd.${g.kbdKind()}"), fontSize = FontSize.xs, color = c.textSubtle)
 }
 
 @Composable
