@@ -51,7 +51,14 @@ class Backend(private val context: Context, private val lang: () -> String) {
                 Log.i(TAG, "content ${if (copied) "unpacked" else "up to date"} in ${t1 - t0} ms")
                 val db = context.getDatabasePath("grandmentor.db").apply { parentFile?.mkdirs() }
                 val cores = Runtime.getRuntime().availableProcessors()
-                val err = Native.init(dataDir.absolutePath, db.absolutePath, cores, null, null)
+                // HTTPS (the optional mentor) checks certificates with the Android trust store;
+                // without this the first Claude call would fail. Offline features don't need it.
+                runCatching { Native.initTls(context.applicationContext) }
+                    .onSuccess { e -> if (e != null) Log.w(TAG, "TLS set-up failed: $e") }
+                    .onFailure { e -> Log.w(TAG, "TLS set-up failed: ${e.javaClass.simpleName}") }
+                // The user's Claude key (Settings → Mentor), if any. Never logged.
+                val mentor = runCatching { MentorKeyStore.forDevice(context).load() }.getOrNull()
+                val err = Native.init(dataDir.absolutePath, db.absolutePath, cores, mentor?.key, mentor?.model)
                 if (err != null) BackendState.Failed(err) else BackendState.Ready(SystemClock.elapsedRealtime() - t0)
             }.getOrElse { BackendState.Failed(it.message ?: it.toString()) }
             Log.i(TAG, "backend ${_state.value}")

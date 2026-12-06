@@ -28,6 +28,9 @@ use gm_server::AppState;
 
 /// Largest request body the app may send (same limit as the server).
 pub const MAX_BODY_BYTES: usize = gm_server::MAX_BODY_BYTES;
+/// Backup files may be much larger; the server raises its limit for these two routes only
+/// (`routes/backup.rs`), and so does the bridge.
+pub const MAX_BACKUP_BODY_BYTES: usize = gm_store::backup::MAX_BACKUP_BYTES + 64 * 1024;
 /// Largest response body read back (backups and PGN exports are the big ones).
 const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 /// Open engine sessions at once (one per screen that shows live analysis).
@@ -157,7 +160,7 @@ impl Bridge {
         if !path.starts_with("/api/") {
             return fail(StatusCode::NOT_FOUND, "not found");
         }
-        if body.as_ref().is_some_and(|b| b.len() > MAX_BODY_BYTES) {
+        if body.as_ref().is_some_and(|b| b.len() > body_limit(&method, path)) {
             return fail(StatusCode::PAYLOAD_TOO_LARGE, "request too large");
         }
         let mut req = Request::builder()
@@ -283,6 +286,16 @@ impl Drop for Bridge {
                 prev.cancel(true);
             }
         }
+    }
+}
+
+/// Body limit for one request: the backup upload routes take whole backup files.
+fn body_limit(method: &Method, path: &str) -> usize {
+    let route = path.split('?').next().unwrap_or(path);
+    if *method == Method::POST && matches!(route, "/api/backup/preview" | "/api/backup/import") {
+        MAX_BACKUP_BODY_BYTES
+    } else {
+        MAX_BODY_BYTES
     }
 }
 
@@ -420,6 +433,45 @@ mod tests {
         assert_eq!(b.request("BAD METHOD", "/api/health", "en", None).status, 400);
         let big = "x".repeat(MAX_BODY_BYTES + 1);
         assert_eq!(b.request("POST", "/api/games", "en", Some(big)).status, 413);
+        drop(b);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn health(b: &Bridge) -> Value {
+        serde_json::from_str(&b.request("GET", "/api/health", "en", None).body).expect("json")
+    }
+
+    #[test]
+    fn set_mentor_switches_the_llm_on_and_off() {
+        let (b, dir) = bridge("mentor");
+        assert_eq!(health(&b)["llm_enabled"], false, "no key at start-up");
+        // A dummy key: nothing is sent anywhere by this test.
+        b.set_mentor(Some("sk-ant-test-0000".into()), Some("claude-opus-5-5".into()));
+        assert_eq!(health(&b)["llm_enabled"], true);
+        b.set_mentor(Some("   ".into()), None);
+        assert_eq!(health(&b)["llm_enabled"], false, "a blank key means no key");
+        b.set_mentor(Some("sk-ant-test-0000".into()), None);
+        b.set_mentor(None, None);
+        assert_eq!(health(&b)["llm_enabled"], false);
+        // The rest of the API keeps working after the router is rebuilt.
+        assert_eq!(b.request("GET", "/api/bots", "en", None).status, 200);
+        drop(b);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn backup_routes_accept_large_bodies() {
+        let (b, dir) = bridge("bigbody");
+        let big = format!("{{\"x\":\"{}\"}}", "x".repeat(MAX_BODY_BYTES + 10));
+        for path in ["/api/backup/preview", "/api/backup/import?mode=merge"] {
+            let r = b.request("POST", path, "en", Some(big.clone()));
+            assert_ne!(r.status, 413, "{path}: {}", r.body);
+            assert_eq!(r.status, 400, "{path}: the route itself rejects a non-backup file: {}", r.body);
+        }
+        assert_eq!(b.request("POST", "/api/games", "en", Some(big.clone())).status, 413);
+        assert_eq!(b.request("PUT", "/api/backup/preview", "en", Some(big)).status, 413, "only POST");
+        assert_eq!(body_limit(&Method::POST, "/api/backup/import?mode=replace&confirm=replace"), MAX_BACKUP_BODY_BYTES);
+        assert_eq!(body_limit(&Method::POST, "/api/backup/importx"), MAX_BODY_BYTES);
         drop(b);
         let _ = std::fs::remove_dir_all(dir);
     }
