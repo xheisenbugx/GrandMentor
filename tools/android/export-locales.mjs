@@ -6,7 +6,8 @@
 // so both apps share one set of translations (docs/I18N.md).
 //
 // Strings that only the Android app needs (e.g. "Clear data on this device") live in
-// android/i18n/<lang>.json under the `android.` namespace and are merged in; every language must
+// android/i18n/<lang>.json (or android/i18n/<feature>/<lang>.json) under the `android.`
+// namespace and are merged in; every language must
 // have the same Android keys as English, and they may not shadow a web key.
 import { mkdirSync, writeFileSync, readdirSync, statSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -35,9 +36,26 @@ mkdirSync(out, { recursive: true });
 const localesDir = join(root, 'web/locales');
 const langs = readdirSync(localesDir).filter((d) => statSync(join(localesDir, d)).isDirectory()).sort();
 const androidDir = join(root, 'android/i18n');
+// android/i18n/<lang>.json plus android/i18n/<feature>/<lang>.json (one folder per screen
+// group, so feature branches don't edit the same file). A key may be defined only once.
+const androidFiles = (lang) => {
+  const files = [join(androidDir, `${lang}.json`)];
+  if (existsSync(androidDir)) {
+    for (const d of readdirSync(androidDir).sort()) {
+      if (statSync(join(androidDir, d)).isDirectory()) files.push(join(androidDir, d, `${lang}.json`));
+    }
+  }
+  return files.filter((f) => existsSync(f));
+};
 const readAndroid = (lang) => {
-  const f = join(androidDir, `${lang}.json`);
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
+  const merged = {};
+  for (const f of androidFiles(lang)) {
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(f, 'utf8')))) {
+      if (k in merged) throw new Error(`${f}: ${k} is already defined in another android/i18n file`);
+      merged[k] = v;
+    }
+  }
+  return merged;
 };
 const androidEn = Object.keys(readAndroid('en')).sort();
 for (const lang of langs) {
@@ -46,7 +64,7 @@ for (const lang of langs) {
   const extra = readAndroid(lang);
   const keys = Object.keys(extra).sort();
   if (JSON.stringify(keys) !== JSON.stringify(androidEn)) {
-    throw new Error(`android/i18n/${lang}.json must have exactly the keys of en.json`);
+    throw new Error(`android/i18n: ${lang} must have exactly the keys of en (in every feature folder)`);
   }
   for (const [k, v] of Object.entries(extra)) {
     if (!k.startsWith('android.')) throw new Error(`android/i18n/${lang}.json: ${k} must start with "android."`);
