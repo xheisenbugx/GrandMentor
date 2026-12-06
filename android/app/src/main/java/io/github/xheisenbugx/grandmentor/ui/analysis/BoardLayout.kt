@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +35,9 @@ fun isWideLayout(width: Dp, height: Dp): Boolean = (width >= 640.dp && width > h
  * a side panel of [panelWidth] (`--panel-w`) with the [toolbar] under it. Narrow (phones): the
  * board spans the width under a horizontal eval bar, the panel fills the rest of the height and
  * the toolbar stays at the bottom, like the web's sticky narrow toolbar. The board shrinks when
- * the screen is short so the panel keeps [minPanel] of height.
+ * the screen is short so the panel keeps [minPanel] of height. With [narrowScroll] the narrow page
+ * scrolls as a whole instead (board full width, panel at its natural height, like the web's
+ * narrow review page) and only the toolbar stays fixed; the panel then gets unbounded height.
  */
 @Composable
 fun BoardPageLayout(
@@ -47,6 +51,7 @@ fun BoardPageLayout(
     panelWidth: Dp = 400.dp,
     barHeight: Dp = 44.dp,
     minPanel: Dp = 210.dp,
+    narrowScroll: Boolean = false,
 ) {
     FixedPage {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -76,6 +81,23 @@ fun BoardPageLayout(
                         panel(m)
                         toolbar(m)
                     }
+                }
+            } else if (narrowScroll) {
+                val evalH = if (showEval) 12.dp else 0.dp
+                val size = maxWidth
+                val m = BoardMetrics(false, size)
+                Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Box(Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.s3), contentAlignment = Alignment.CenterStart) { top(m) }
+                        if (showEval) {
+                            evalBar(Modifier.width(size).height(evalH), true)
+                            Spacer(Modifier.height(2.dp))
+                        }
+                        board(Modifier.size(size), m)
+                        Box(Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.s3), contentAlignment = Alignment.CenterStart) { bottom(m) }
+                        Column(Modifier.fillMaxWidth().padding(start = Space.s2, end = Space.s2, bottom = Space.s2)) { panel(m) }
+                    }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = Space.s2, vertical = Space.s2)) { toolbar(m) }
                 }
             } else {
                 val evalH = if (showEval) 12.dp else 0.dp

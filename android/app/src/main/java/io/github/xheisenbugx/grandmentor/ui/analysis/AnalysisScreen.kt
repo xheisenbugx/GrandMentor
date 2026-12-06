@@ -177,7 +177,8 @@ fun AnalysisScreen(match: Match) {
         },
         bottom = { StatusBar(ctl, over?.text) },
         panel = { m ->
-            Panel(Modifier.weight(1f).fillMaxWidth()) {
+            // Narrow pages scroll as a whole (see narrowScroll), so nothing in the panel may fill.
+            Panel((if (m.wide) Modifier.weight(1f) else Modifier).fillMaxWidth()) {
                 ActionsRow(ctl, m.wide, onDialog = { dialog = it })
                 PanelTabs(
                     listOf(Triple("analysis", "analysis", t("analysis.tabs.analysis")), Triple("mentor", "mentor", t("analysis.tabs.mentor"))),
@@ -185,9 +186,9 @@ fun AnalysisScreen(match: Match) {
                     { tab = it },
                 )
                 if (tab == "analysis") {
-                    AnalysisTab(ctl, Modifier.weight(1f), moveInput = !m.wide, onDelete = { if (ctl.deleteCount() > 1) dialog = "delete" else ctl.deleteCurrent() })
+                    AnalysisTab(ctl, if (m.wide) Modifier.weight(1f) else Modifier, fill = m.wide, moveInput = !m.wide, onDelete = { if (ctl.deleteCount() > 1) dialog = "delete" else ctl.deleteCurrent() })
                 } else {
-                    MentorTab(ctl, mentor, Modifier.weight(1f))
+                    MentorTab(ctl, mentor, if (m.wide) Modifier.weight(1f) else Modifier.height(480.dp))
                 }
             }
         },
@@ -203,6 +204,7 @@ fun AnalysisScreen(match: Match) {
                 if (m.wide) MoveInput(game.legal, { mv -> ctl.addMove(mv.uci) })
             }
         },
+        narrowScroll = true,
     )
 
     when (dialog) {
@@ -337,18 +339,18 @@ private fun ActionsRow(ctl: AnalysisController, wide: Boolean, onDialog: (String
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AnalysisTab(ctl: AnalysisController, modifier: Modifier, moveInput: Boolean, onDelete: () -> Unit) {
+private fun AnalysisTab(ctl: AnalysisController, modifier: Modifier, fill: Boolean, moveInput: Boolean, onDelete: () -> Unit) {
     val c = gm
     val notation = LocalBoardPrefs.current.notation
     val blocks = remember(ctl.version, ctl.tree) { treeBlocks(ctl.tree) }
     Column(modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(if (fill) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier) {
             EngineCard(ctl, notation)
             if (ctl.book.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Space.s3, vertical = Space.s2)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                         Icon(GmIcons.icon("book"), null, tint = c.cls.book, modifier = Modifier.size(14.dp))
-                        Text(t("analysis.opening.bookMoves").uppercase(Locale.getDefault()), fontSize = FontSize.xs, fontWeight = FontWeight.SemiBold, color = c.textSubtle, letterSpacing = 0.5.sp)
+                        Text(t("analysis.opening.bookMoves").uppercase(Locale.forLanguageTag(LocalI18n.current.language.locale)), fontSize = FontSize.xs, fontWeight = FontWeight.SemiBold, color = c.textSubtle, letterSpacing = 0.5.sp)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (b in ctl.book) {
@@ -544,7 +546,7 @@ private fun MentorTab(ctl: AnalysisController, mentor: MentorState, modifier: Mo
                     icon = GmIcons.icon("hint"),
                     enabled = !loading,
                 )
-                if (loading) Spinner(18.dp)
+                if (loading) Spinner(size = 18.dp)
             }
         },
     )

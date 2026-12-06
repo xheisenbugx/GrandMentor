@@ -280,7 +280,7 @@ fun LibraryScreen(@Suppress("UNUSED_PARAMETER") match: Match) {
                 when {
                     st.loading && st.games.isEmpty() -> items(5, key = { "sk$it" }) { SkeletonRow() }
                     st.error != null && st.games.isEmpty() -> item(key = "error") {
-                        EmptyState(t("library.errors.loadTitle"), st.error, icon = "wifi-off") {
+                        EmptyState(t("library.errors.loadTitle"), text = st.error, icon = "wifi-off") {
                             GmButton(t("library.errors.retry"), { st.reload() }, kind = ButtonKind.Primary, icon = GmIcons.icon("refresh"))
                         }
                     }
@@ -289,14 +289,14 @@ fun LibraryScreen(@Suppress("UNUSED_PARAMETER") match: Match) {
                         if (visible.isEmpty()) {
                             item(key = "empty") {
                                 if (st.filtered) {
-                                    EmptyState(t("library.empty.filteredTitle"), t("library.empty.filteredText"), icon = "filter") {
+                                    EmptyState(t("library.empty.filteredTitle"), text = t("library.empty.filteredText"), icon = "filter") {
                                         GmButton(t("library.empty.clearFilters"), {
                                             searchText = ""
                                             st.clearFilters()
                                         }, kind = ButtonKind.Secondary)
                                     }
                                 } else {
-                                    EmptyState(t("library.empty.title"), t("library.empty.text"), emoji = "♟️") {
+                                    EmptyState(t("library.empty.title"), text = t("library.empty.text"), emoji = "♟️") {
                                         GmButton(t("library.empty.playBot"), { nav.go("#/play") }, kind = ButtonKind.Primary, icon = GmIcons.icon("play"))
                                     }
                                 }
@@ -425,8 +425,8 @@ private fun Filters(st: LibraryState, searchText: String, onSearch: (String) -> 
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { fav(Modifier) }
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalArrangement = Arrangement.spacedBy(Space.s2), itemVerticalAlignment = Alignment.CenterVertically) {
-                    SelectBox(t("library.filter.opponentLabel"), botOptions, st.botId, { st.botId = it; LibraryFilters.botId = it; st.reload() }, Modifier.widthIn(min = 180.dp))
-                    SelectBox(t("library.sort.label"), sortOptions, st.sort, { st.sort = it; LibraryFilters.sort = it }, Modifier.widthIn(min = 180.dp))
+                    SelectBox(t("library.filter.opponentLabel"), botOptions, st.botId, { st.botId = it; LibraryFilters.botId = it; st.reload() }, Modifier.width(240.dp))
+                    SelectBox(t("library.sort.label"), sortOptions, st.sort, { st.sort = it; LibraryFilters.sort = it }, Modifier.width(240.dp))
                     fav(Modifier)
                 }
             }
@@ -522,7 +522,7 @@ private val OUTCOME_KIND = mapOf("win" to 1, "loss" to -1)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GameRow(
+internal fun GameRow(
     g: GameSummary,
     bots: Map<String, Bot>,
     narrow: Boolean,
@@ -779,8 +779,15 @@ private fun ImportDialog(onDismiss: () -> Unit, onImported: () -> Unit) {
                 }
                 val content = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { input ->
-                        val bytes = input.readNBytes(MAX_PGN_BYTES + 1)
-                        if (bytes.size > MAX_PGN_BYTES) null else String(bytes, Charsets.UTF_8)
+                        // Reads at most MAX_PGN_BYTES + 1 bytes (readNBytes needs API 33).
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        while (out.size() <= MAX_PGN_BYTES) {
+                            val n = input.read(buf, 0, minOf(buf.size, MAX_PGN_BYTES + 1 - out.size()))
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                        }
+                        if (out.size() > MAX_PGN_BYTES) null else out.toString(Charsets.UTF_8.name())
                     } ?: throw IllegalStateException()
                 }
                 if (content == null) {
@@ -842,7 +849,7 @@ private fun ImportDialog(onDismiss: () -> Unit, onImported: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
             GmButton(t("library.import.chooseFile"), { picker.launch(arrayOf("application/x-chess-pgn", "application/vnd.chess-pgn", "text/plain", "application/octet-stream", "*/*")) }, kind = ButtonKind.Secondary, size = ButtonSize.Small, icon = GmIcons.icon("folder"))
             Text(fileName ?: t("library.import.noFile"), fontSize = FontSize.sm, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (busy) Spinner(18.dp)
+            if (busy) Spinner(size = 18.dp)
         }
     }
 }

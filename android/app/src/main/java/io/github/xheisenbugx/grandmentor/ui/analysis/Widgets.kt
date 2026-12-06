@@ -16,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -126,7 +128,7 @@ fun MdText(text: String, modifier: Modifier = Modifier, color: Color = gm.text, 
 
 /** `.cls-badge`: the classification symbol on its colour. */
 @Composable
-fun ClsBadge(cls: String?, large: Boolean = false, modifier: Modifier = Modifier) {
+fun ClsBadge(cls: String?, modifier: Modifier = Modifier, large: Boolean = false) {
     val meta = Classification.of(cls) ?: return
     val c = gm
     val size = if (large) 28.dp else 20.dp
@@ -153,7 +155,7 @@ fun ClsBadge(cls: String?, large: Boolean = false, modifier: Modifier = Modifier
 
 /** The coach's round avatar (🎓 on the soft primary). */
 @Composable
-fun CoachAvatar(size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun CoachAvatar(modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(modifier.size(size).clip(CircleShape).background(gm.primarySoft), contentAlignment = Alignment.Center) {
         Text("🎓", fontSize = (size.value * 0.55f).sp)
     }
@@ -206,7 +208,7 @@ fun Chip(
 
 /** `.badge`: a small rounded label. */
 @Composable
-fun Badge(text: String, bg: Color = gm.surface3, fg: Color = gm.textMuted, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+fun Badge(text: String, modifier: Modifier = Modifier, bg: Color = gm.surface3, fg: Color = gm.textMuted, icon: ImageVector? = null) {
     Row(
         modifier.height(22.dp).clip(CircleShape).background(bg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -243,7 +245,7 @@ fun ScoreChip(score: Score?, modifier: Modifier = Modifier, text: String? = null
 
 /** Indeterminate spinner (`.spinner`). */
 @Composable
-fun Spinner(size: Dp = 14.dp, modifier: Modifier = Modifier) {
+fun Spinner(modifier: Modifier = Modifier, size: Dp = 14.dp) {
     CircularProgressIndicator(modifier.size(size), color = gm.primary, strokeWidth = if (size < 20.dp) 2.dp else 3.dp, trackColor = gm.surface3)
 }
 
@@ -325,10 +327,10 @@ fun RowScope.ToolButton(icon: String, label: String, enabled: Boolean = true, on
 @Composable
 fun EmptyState(
     title: String,
+    modifier: Modifier = Modifier,
     text: String? = null,
     icon: String? = "info",
     emoji: String? = null,
-    modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
 ) {
     val c = gm
@@ -376,9 +378,11 @@ fun GmDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = gm
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             Modifier
+                .systemBarsPadding()
+                .imePadding()
                 .padding(Space.s4)
                 .widthIn(max = if (wide) 680.dp else 520.dp)
                 .fillMaxWidth()

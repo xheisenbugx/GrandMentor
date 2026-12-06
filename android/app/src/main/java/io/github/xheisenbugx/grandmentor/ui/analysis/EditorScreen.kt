@@ -442,7 +442,7 @@ private fun Palette(
     ) {
         for (p in EDITOR_PIECES) {
             val code = "$color$p"
-            PieceTool(code, tool == code, toolSize, images?.get(code), coloredPiece(i18n, code).replaceFirstChar { it.titlecase(Locale.getDefault()) }, geo, onTool, onDrag, ops)
+            PieceTool(code, tool == code, toolSize, images?.get(code), coloredPiece(i18n, code).replaceFirstChar { it.titlecase(Locale.forLanguageTag(i18n.language.locale)) }, geo, onTool, onDrag, ops)
         }
         val special = if (color == 'w') "move" else "erase"
         val on = tool == special
@@ -551,7 +551,7 @@ private fun cachedImages(art: PieceArt?, set: String, px: Int): Map<String, Imag
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Controls(pos: EditorPos, errors: List<String>, over: String?, onPos: (EditorPos) -> Unit, onFlip: () -> Unit, onAnnounce: (String) -> Unit) {
+internal fun Controls(pos: EditorPos, errors: List<String>, over: String?, onPos: (EditorPos) -> Unit, onFlip: () -> Unit, onAnnounce: (String) -> Unit) {
     val c = gm
     val i18n = LocalI18n.current
     val focus = LocalFocusManager.current

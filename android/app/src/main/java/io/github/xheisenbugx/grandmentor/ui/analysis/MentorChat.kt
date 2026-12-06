@@ -219,7 +219,7 @@ private fun MentorRow(m: MentorMessage) {
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-        CoachAvatar(32.dp)
+        CoachAvatar(size = 32.dp)
         if (m.typing) {
             Bubble(Modifier.semantics { contentDescription = i18n.t("ui.mentor.thinking", "name" to i18n.t("ui.mentor.name")) }) { TypingDots() }
             return@Row

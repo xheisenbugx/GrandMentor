@@ -178,7 +178,7 @@ fun ReviewScreen(match: Match) {
     when (val s = state) {
         ReviewLoad.Game -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-                Spinner(36.dp)
+                Spinner(size = 36.dp)
                 Text(t("review.loading.game"), color = gm.textMuted)
             }
         }
@@ -186,7 +186,7 @@ fun ReviewScreen(match: Match) {
         ReviewLoad.Empty -> {
             val nav = LocalNavigator.current
             Box(Modifier.fillMaxSize().padding(Space.s4), contentAlignment = Alignment.Center) {
-                EmptyState(t("review.error.emptyTitle"), t("review.error.emptyText"), emoji = "♟") {
+                EmptyState(t("review.error.emptyTitle"), text = t("review.error.emptyText"), emoji = "♟") {
                     GmButton(t("review.error.playBot"), { nav.go("#/play") }, kind = ButtonKind.Primary, icon = GmIcons.icon("play"))
                 }
             }
@@ -205,7 +205,7 @@ fun ReviewScreen(match: Match) {
 private fun ReviewError(title: String, text: String?) {
     val nav = LocalNavigator.current
     Box(Modifier.fillMaxSize().padding(Space.s4), contentAlignment = Alignment.Center) {
-        EmptyState(title, text, icon = "alert") {
+        EmptyState(title, text = text, icon = "alert") {
             GmButton(t("review.error.goLibrary"), { nav.go("#/library") }, kind = ButtonKind.Primary, icon = GmIcons.icon("library"))
         }
     }
@@ -431,7 +431,8 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
         },
         bottom = { ReviewPlayerBar(s, s.orientation, myAvatar, botAvatar) },
         panel = { m ->
-            Panel(Modifier.weight(1f).fillMaxWidth()) {
+            // Narrow pages scroll as a whole (see narrowScroll), so nothing in the panel may fill.
+            Panel((if (m.wide) Modifier.weight(1f) else Modifier).fillMaxWidth()) {
                 PanelTabs(
                     listOf(Triple("review", "chart", t("review.tabs.review")), Triple("chat", "chat", t("review.tabs.coach"))),
                     s.tab,
@@ -450,7 +451,7 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
                     }
                     val scroll = rememberScrollState()
                     LaunchedEffect(s.cardVersion, s.mode) { scroll.scrollTo(0) }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(Space.s3)) {
+                    Column((if (m.wide) Modifier.weight(1f).verticalScroll(scroll) else Modifier).fillMaxWidth().padding(Space.s3)) {
                         if (s.mode == ReviewMode.Report) {
                             ReportView(s)
                         } else {
@@ -461,6 +462,8 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
                                         listed,
                                         s.ply,
                                         { s.goTo(it) },
+                                        // A lazy list inside the scrolling card column needs a bounded height.
+                                        Modifier.fillMaxWidth().heightIn(max = 260.dp),
                                         startColorBlack = s.ply0 % 2 == 1,
                                         startMoveNumber = s.ply0 / 2 + 1,
                                     )
@@ -468,29 +471,34 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
                             }
                         }
                     }
-                    ReviewFooter(s)
+                    if (m.wide) ReviewFooter(s)
                 } else {
                     MentorPanel(
                         mentor,
                         context = { s.mentorContext() },
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(start = Space.s3, end = Space.s3, top = Space.s2, bottom = Space.s3),
+                        modifier = (if (m.wide) Modifier.weight(1f) else Modifier.height(480.dp)).fillMaxWidth().padding(start = Space.s3, end = Space.s3, top = Space.s2, bottom = Space.s3),
                         suggestions = suggestions,
                     )
                 }
             }
         },
-        toolbar = {
-            NavToolbar {
-                ToolButton("first", t("review.nav.first")) { s.goTo(0) }
-                ToolButton("chevron-left", t("review.nav.prev"), enabled = s.canStepBack) { s.stepBack() }
-                ToolButton("chevron-right", t("review.nav.next"), enabled = s.canStepForward) { s.stepForward() }
-                ToolButton("last", t("review.nav.last")) { s.goTo(s.n) }
-                ToolButton("flip", t("review.nav.flip")) { s.flip() }
-                ToolButton("analysis", t("review.nav.analyse")) { nav.go(s.analyseHref()) }
-                ToolButton("robot", t("review.nav.playFromHere")) { nav.go(s.playHref()) }
+        toolbar = { m ->
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                // On phones the Prev / Next footer stays on screen under the scrolling page.
+                if (!m.wide && s.tab == "review") Panel(Modifier.fillMaxWidth()) { ReviewFooter(s, hairline = false) }
+                NavToolbar {
+                    ToolButton("first", t("review.nav.first")) { s.goTo(0) }
+                    ToolButton("chevron-left", t("review.nav.prev"), enabled = s.canStepBack) { s.stepBack() }
+                    ToolButton("chevron-right", t("review.nav.next"), enabled = s.canStepForward) { s.stepForward() }
+                    ToolButton("last", t("review.nav.last")) { s.goTo(s.n) }
+                    ToolButton("flip", t("review.nav.flip")) { s.flip() }
+                    ToolButton("analysis", t("review.nav.analyse")) { nav.go(s.analyseHref()) }
+                    ToolButton("robot", t("review.nav.playFromHere")) { nav.go(s.playHref()) }
+                }
             }
         },
         panelWidth = 420.dp,
+        narrowScroll = true,
     )
 }
 
@@ -576,7 +584,7 @@ private fun ReportView(s: ReviewSession) {
     val notation = LocalBoardPrefs.current.notation
     Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-            CoachAvatar(44.dp)
+            CoachAvatar(size = 44.dp)
             val ua = if (g.userColor == "black") rv.black.accuracy else rv.white.accuracy
             Bubble(Modifier.weight(1f)) {
                 MdText(rv.summary.ifBlank { i18n.t("review.report.defaultSummary", "accuracy" to fmtAcc(ua, locale)) })
@@ -719,7 +727,7 @@ private fun CountCell(n: Int, col: Color) {
 @Composable
 private fun CoachRow(accent: Color?, bg: Color = gm.surface2, content: @Composable ColumnScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-        CoachAvatar(44.dp)
+        CoachAvatar(size = 44.dp)
         Bubble(Modifier.weight(1f), bg = bg, accent = accent, content = content)
     }
 }
@@ -858,7 +866,7 @@ private fun RetryCard(s: ReviewSession, r: RetryState) {
                 t(when (r.kind) { RetryKind.Success -> "review.retry.titleSuccess"; RetryKind.Error -> "review.retry.titleError"; else -> "review.retry.titleTurn" }),
                 fontWeight = FontWeight.Bold, color = c.text,
             )
-            if (r.busy) Spinner(14.dp)
+            if (r.busy) Spinner(size = 14.dp)
         }
         MdText(r.text, color = c.textMuted)
         Actions {
@@ -915,7 +923,7 @@ private fun ExploreCard(s: ReviewSession, ex: ExploreState, notation: String) {
             val cls = cur.cls
             when {
                 cur.pending -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Spinner(14.dp)
+                    Spinner(size = 14.dp)
                     Text(t("review.explore.checking"), fontSize = FontSize.sm, color = c.textSubtle)
                 }
                 cls != null -> {
@@ -952,7 +960,7 @@ private fun ExploreEngine(s: ReviewSession, ex: ExploreState, notation: String) 
         when {
             top == null && err != null -> Text(err, fontSize = FontSize.sm, color = c.textSubtle)
             top == null -> {
-                Spinner(14.dp)
+                Spinner(size = 14.dp)
                 Text(t("review.explore.thinking"), fontSize = FontSize.sm, color = c.textSubtle)
             }
             else -> {
@@ -1066,8 +1074,8 @@ private fun WhyPlayer(s: ReviewSession, w: WhyState, accent: Color, notation: St
 // ---- Footer -------------------------------------------------------------------------------------
 
 @Composable
-private fun ReviewFooter(s: ReviewSession) {
-    Hairline()
+private fun ReviewFooter(s: ReviewSession, hairline: Boolean = true) {
+    if (hairline) Hairline()
     Row(
         Modifier.fillMaxWidth().padding(Space.s3),
         verticalAlignment = Alignment.CenterVertically,
