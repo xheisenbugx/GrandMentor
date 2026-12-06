@@ -215,4 +215,23 @@ class LearnUiTest {
         val mid = compose.onNodeWithTag("middle").getUnclippedBoundsInRoot()
         assertEquals(250.dp, mid.bottom - mid.top)
     }
+
+    @Test fun minMiddleColumnKeepsTheTopMinimum() {
+        show {
+            Box(Modifier.width(300.dp).height(400.dp)) {
+                MinMiddleColumn(
+                    middleMin = 300.dp,
+                    gap = 0.dp,
+                    topMin = 120.dp,
+                    top = { Box(Modifier.fillMaxWidth().height(900.dp).testTag("top")) },
+                    middle = { Box(Modifier.fillMaxWidth().testTag("middle")) },
+                    bottom = { Box(Modifier.fillMaxWidth().height(60.dp)) },
+                )
+            }
+        }
+        val top = compose.onNodeWithTag("top").getUnclippedBoundsInRoot()
+        val mid = compose.onNodeWithTag("middle").getUnclippedBoundsInRoot()
+        assertEquals(120.dp, mid.top - top.top)
+        assertEquals(220.dp, mid.bottom - mid.top)
+    }
 }

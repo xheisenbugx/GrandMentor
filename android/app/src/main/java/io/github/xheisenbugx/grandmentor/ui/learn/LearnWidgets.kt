@@ -601,7 +601,8 @@ fun hasHardwareKeyboard(): Boolean {
 /**
  * A column of three parts in a bounded height: [bottom] keeps its natural height, [middle] always
  * gets at least [middleMin], and [top] gets what is left (up to its natural height; it should scroll
- * when it has more). Whatever space [top] does not use goes to [middle].
+ * when it has more), but never less than [topMin] while its content is taller than that. Whatever
+ * space [top] does not use goes to [middle].
  */
 @Composable
 fun MinMiddleColumn(
@@ -611,6 +612,7 @@ fun MinMiddleColumn(
     middle: @Composable () -> Unit,
     bottom: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    topMin: Dp = 0.dp,
 ) {
     androidx.compose.ui.layout.Layout(contents = listOf(top, middle, bottom), modifier = modifier) { (tm, mm, bm), c ->
         val w = c.maxWidth
@@ -620,7 +622,11 @@ fun MinMiddleColumn(
         val bp = bm.map { it.measure(loose) }
         val bh = bp.maxOfOrNull { it.height } ?: 0
         val bounded = c.hasBoundedHeight
-        val topMax = if (bounded) (c.maxHeight - bh - minMid - 2 * g).coerceAtLeast(0) else androidx.compose.ui.unit.Constraints.Infinity
+        val topMax = if (bounded) {
+            (c.maxHeight - bh - minMid - 2 * g).coerceAtLeast(topMin.roundToPx()).coerceAtMost((c.maxHeight - bh - 2 * g).coerceAtLeast(0))
+        } else {
+            androidx.compose.ui.unit.Constraints.Infinity
+        }
         val tp = tm.map { it.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = topMax)) }
         val th = tp.maxOfOrNull { it.height } ?: 0
         val mh = if (bounded) (c.maxHeight - th - bh - 2 * g).coerceAtLeast(0) else minMid
@@ -630,6 +636,35 @@ fun MinMiddleColumn(
             tp.forEach { it.place(0, 0) }
             mp.forEach { it.place(0, th + g) }
             bp.forEach { it.place(0, th + g + mh + g) }
+        }
+    }
+}
+
+/**
+ * A vertically scrolling column that fades its top / bottom edge into [fadeColor] while there is
+ * more content that way, so a clipped area reads as scrollable.
+ */
+@Composable
+fun FadingScrollColumn(
+    state: androidx.compose.foundation.ScrollState,
+    fadeColor: Color,
+    modifier: Modifier = Modifier,
+    fade: Dp = 24.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(modifier) {
+        Column(Modifier.fillMaxWidth().verticalScroll(state), content = content)
+        if (state.canScrollBackward) {
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(fade)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(fadeColor, fadeColor.copy(alpha = 0f)))),
+            )
+        }
+        if (state.canScrollForward) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(fadeColor.copy(alpha = 0f), fadeColor))),
+            )
         }
     }
 }

@@ -535,20 +535,15 @@ private fun ClassicPanel(p: ClassicPlayer, modifier: Modifier, wide: Boolean) {
         }
         return
     }
-    // Wide: the narration and key moments scroll above a move list that always keeps ~6 rows.
-    val scroll = rememberScrollState()
-    LaunchedEffect(p.cur, p.activeQ?.q?.ply) { scroll.scrollTo(0) }
+    // Wide: one mentor card whose body (narration, then key moments) scrolls, above a move list that
+    // always keeps ~6 rows. The card itself is never clipped; its body fades where there is more.
     val keyboard = hasHardwareKeyboard()
     MinMiddleColumn(
         middleMin = 200.dp,
         gap = Space.s3,
+        topMin = 200.dp,
         modifier = modifier,
-        top = {
-            Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-                Narration(p)
-                if (p.chips.isNotEmpty()) Panel { Moments(p) }
-            }
-        },
+        top = { Narration(p, wide = true) },
         middle = {
             Panel(Modifier.fillMaxSize()) {
                 MoveList(moves, p.cur, { ply -> p.userGo(ply) }, Modifier.weight(1f).fillMaxWidth())
@@ -563,8 +558,9 @@ private fun ClassicPanel(p: ClassicPlayer, modifier: Modifier, wide: Boolean) {
     )
 }
 
+/** The mentor card. [wide]: its body scrolls and also holds the key moments (narrow shows them with the moves). */
 @Composable
-private fun Narration(p: ClassicPlayer) {
+private fun Narration(p: ClassicPlayer, wide: Boolean = false) {
     val c = gm
     val a = p.activeQ
     Panel {
@@ -585,13 +581,28 @@ private fun Narration(p: ClassicPlayer) {
         }
         val label = t("classics.player.progressAria")
         ProgressBar(if (p.n == 0) 0f else p.cur.toFloat() / p.n, Modifier.semantics { contentDescription = label }, height = 3.dp)
-        Column(
-            Modifier
-                .padding(Space.s3)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(Space.s3),
-        ) {
-            if (a != null) QuestionView(p, a) else NoteView(p)
+        val note: @Composable () -> Unit = {
+            Column(
+                Modifier
+                    .padding(Space.s3)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(Space.s3),
+            ) {
+                if (a != null) QuestionView(p, a) else NoteView(p)
+            }
+        }
+        if (!wide) {
+            note()
+        } else {
+            val scroll = rememberScrollState()
+            LaunchedEffect(p.cur, a?.q?.ply) { scroll.scrollTo(0) }
+            FadingScrollColumn(scroll, c.surface, Modifier.weight(1f, fill = false)) {
+                note()
+                if (p.chips.isNotEmpty()) {
+                    HorizontalDivider(color = c.divider, thickness = 1.dp)
+                    Moments(p)
+                }
+            }
         }
     }
 }
