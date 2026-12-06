@@ -179,7 +179,8 @@ fun HomeScreen(@Suppress("UNUSED_PARAMETER") match: Match) {
     HomeContent(data)
 }
 
-/** The dashboard for [data] (null = still loading: skeletons). [showDaily] is off in UI tests. */
+/** The dashboard for [data] (null = still loading: skeletons). [showDaily] is off in UI tests: it also
+ *  hides the first-week card, which loads its own data through the app services. */
 @Composable
 fun HomeContent(data: HomeData?, showDaily: Boolean = true) {
     val nav = LocalNavigator.current
@@ -192,7 +193,7 @@ fun HomeContent(data: HomeData?, showDaily: Boolean = true) {
             val wide = w >= 900.dp
             Column(verticalArrangement = Arrangement.spacedBy(Space.s5)) {
                 Hero(data, narrow, compact = w < 820.dp)
-                FirstWeekSlot()
+                if (showDaily) FirstWeekSlot()
                 if (showDaily) DailyPanel(ctx)
                 CtaGrid(data, cols = if (wide) 4 else if (narrow) 1 else 2, narrow = narrow)
                 Column {
@@ -240,10 +241,10 @@ fun HomeContent(data: HomeData?, showDaily: Boolean = true) {
     }
 }
 
-// TODO(merge): FirstWeekCard — the guided first week (web/js/components/firstweek.js) is ported
-// as ui/learn/FirstWeek.kt on another branch; render it here (home.js mounts it right under the hero).
+/** The guided first week (web/js/components/firstweek.js), right under the hero like home.js.
+ *  It loads `/api/first-week` itself and shows nothing unless the player is eligible. */
 @Composable
-private fun FirstWeekSlot() = Unit
+private fun FirstWeekSlot() = io.github.xheisenbugx.grandmentor.ui.learn.FirstWeekCard()
 
 @Composable
 private fun Link(text: String, onClick: () -> Unit) {

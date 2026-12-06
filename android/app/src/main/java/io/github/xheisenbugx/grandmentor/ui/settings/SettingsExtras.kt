@@ -60,7 +60,6 @@ fun SpeechTryIt() {
     }
 }
 
-// TODO(merge): FirstWeekSettings — the "Your first week" Settings card (firstweek.js
-// `createFirstWeekSection()`) belongs to ui/learn/FirstWeek.kt on another branch; render it here.
+/** The "Your first week" Settings card (firstweek.js `createFirstWeekSection()`). */
 @Composable
-fun FirstWeekSettingsSlot() = Unit
+fun FirstWeekSettingsSlot() = io.github.xheisenbugx.grandmentor.ui.learn.FirstWeekSection()

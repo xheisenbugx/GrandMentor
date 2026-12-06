@@ -88,6 +88,7 @@ import io.github.xheisenbugx.grandmentor.ui.theme.Radius
 import io.github.xheisenbugx.grandmentor.ui.theme.Space
 import io.github.xheisenbugx.grandmentor.ui.theme.gm
 import kotlinx.coroutines.CancellationException
+import io.github.xheisenbugx.grandmentor.ui.puzzles.WeeklyInsightsCard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -186,7 +187,8 @@ suspend fun runReviewBatch(api: Api, batch: ReviewBatch) {
     }
 }
 
-/** Header, review banner and the page body for [state]. */
+/** Header, review banner and the page body for [state]. [showWeekly] is off in UI tests (the
+ *  weekly card loads its own data through the app services). */
 @Composable
 fun InsightsContent(
     state: InsightsState,
@@ -194,6 +196,7 @@ fun InsightsContent(
     onRetry: () -> Unit = {},
     onReview: () -> Unit = {},
     onStop: () -> Unit = {},
+    showWeekly: Boolean = true,
 ) {
     ScrollPage {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -220,11 +223,11 @@ fun InsightsContent(
                         Banner(d, batch, narrow, onReview, onStop)
                         if (!d.ready) {
                             EmptyCard(d, batch, onReview)
-                            WeeklyCardSlot()
+                            if (showWeekly) WeeklyCardSlot()
                         } else {
                             Summary(d, statCols)
                             Weaknesses(d.weaknesses, weakCols)
-                            BreakdownGrid(d, gridCols)
+                            BreakdownGrid(d, gridCols, showWeekly)
                         }
                     }
                 }
@@ -233,14 +236,10 @@ fun InsightsContent(
     }
 }
 
-// TODO(merge): WeeklyCard — "Your weekly set" (web/js/components/weekly-card.js) is ported as
-// ui/puzzles/WeeklyCard.kt on another branch; render it here. insights.js shows it under the
-// empty state and as the third card of the breakdown grid (flip WEEKLY_CARD_IN_GRID then).
+/** "Your weekly set" (web/js/components/weekly-card.js): under the empty state and as the third
+ *  card of the breakdown grid, like insights.js. It loads its own data and hides itself on error. */
 @Composable
-private fun WeeklyCardSlot() = Unit
-
-/** True once [WeeklyCardSlot] renders the real card, so the breakdown grid gives it a cell. */
-private const val WEEKLY_CARD_IN_GRID = false
+private fun WeeklyCardSlot(modifier: Modifier = Modifier) = WeeklyInsightsCard(modifier)
 
 @Composable
 private fun Banner(d: Insights, batch: ReviewBatch?, narrow: Boolean, onReview: () -> Unit, onStop: () -> Unit) {
@@ -509,11 +508,11 @@ private fun ExampleTile(ex: Example, modifier: Modifier) {
 // ---- breakdown cards --------------------------------------------------------------------------
 
 @Composable
-private fun BreakdownGrid(d: Insights, cols: Int) {
+private fun BreakdownGrid(d: Insights, cols: Int, showWeekly: Boolean) {
     val cards = buildList<@Composable (Modifier) -> Unit> {
         add { m -> PhasesCard(d.phases, m) }
         add { m -> TacticsCard(d.tactics, m) }
-        if (WEEKLY_CARD_IN_GRID) add { _ -> WeeklyCardSlot() }
+        if (showWeekly) add { m -> WeeklyCardSlot(m) }
         add { m -> HangingCard(d.hanging, m) }
         add { m -> TrendCard(d.accuracyTrend, m) }
         add { m -> ColorsCard(d.byColor, m) }

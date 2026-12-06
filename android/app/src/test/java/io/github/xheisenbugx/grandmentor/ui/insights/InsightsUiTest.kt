@@ -49,7 +49,7 @@ class InsightsUiTest {
     private fun show(state: InsightsState, onRetry: () -> Unit = {}, onReview: () -> Unit = {}) = compose.setContent {
         GrandMentorTheme {
             CompositionLocalProvider(LocalI18n provides appEnglish(), LocalNavigator provides nav) {
-                InsightsContent(state, null, onRetry = onRetry, onReview = onReview)
+                InsightsContent(state, null, onRetry = onRetry, onReview = onReview, showWeekly = false)
             }
         }
     }
