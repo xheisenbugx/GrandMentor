@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import io.github.xheisenbugx.grandmentor.chess.START_FEN
 import io.github.xheisenbugx.grandmentor.chess.Side
 import io.github.xheisenbugx.grandmentor.core.I18n
+import io.github.xheisenbugx.grandmentor.ui.FixedPage
 import io.github.xheisenbugx.grandmentor.ui.LocalI18n
 import io.github.xheisenbugx.grandmentor.ui.a11y.LocalAnnouncer
 import io.github.xheisenbugx.grandmentor.ui.board.ChessBoard
@@ -159,6 +160,7 @@ fun EditorScreen(match: Match) {
 
     val prefs = LocalBoardPrefs.current
     val c = gm
+    FixedPage {
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { geo.root = it }) {
         val wide = maxWidth >= 760.dp
         val pad = if (wide) Space.s6 else Space.s3
@@ -243,6 +245,7 @@ fun EditorScreen(match: Match) {
                 )
             }
         }
+    }
     }
 }
 
