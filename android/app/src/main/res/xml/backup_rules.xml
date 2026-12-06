@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Back up the database and settings; never the unpacked content or the
+     encrypted mentor key (shared preferences: bound to this device's Keystore, useless elsewhere). -->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="file" path="datastore/" />
+</full-backup-content>

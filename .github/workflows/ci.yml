@@ -146,3 +146,64 @@ jobs:
           path: target/qa-sweep
           if-no-files-found: ignore
           retention-days: 14
+
+  android:
+    name: Android (build, lint, unit tests, APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NDK_VERSION: 29.0.14206865
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The runner image ships the Android SDK; add the exact platform and NDK the app pins.
+      - name: Android SDK (platform 37.2, build-tools 37, NDK)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK_VERSION" > /dev/null
+      - name: Rust toolchain, Android targets and cargo-ndk
+        run: |
+          rustup toolchain install && rustup show active-toolchain
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: android
+          workspaces: ". -> target/android"
+          cache-bin: true
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # assembleDebug also builds libgm_android.so for every ABI (cargo ndk, release mode) and
+      # bundles data/, the piece sets and the web locales.
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Lint
+        working-directory: android
+        run: ./gradlew --no-daemon lintDebug
+      - name: Unit and Compose UI tests (JVM)
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grandmentor-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-reports
+          path: |
+            android/app/build/reports
+            android/app/build/test-results
+          if-no-files-found: ignore
+          retention-days: 7
