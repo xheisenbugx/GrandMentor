@@ -16,7 +16,7 @@ serde.workspace = true
 serde_json.workspace = true
 shakmaty.workspace = true
 reqwest.workspace = true
-# reqwest is built without a bundled crypto provider; use ring like the rest of the workspace.
+# reqwest is built without a bundled crypto provider; install aws-lc-rs like the rest of the workspace.
 rustls.workspace = true
 tokio.workspace = true
 tracing.workspace = true

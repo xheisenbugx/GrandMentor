@@ -1512,5 +1512,5 @@ non-link-local IPv4, `192.168/16` first, then `10/8`, `172.16/12`, `100.64/10`, 
 * Server: ECDSA P-256, 397 days, `serverAuth`, SANs `localhost`, `127.0.0.1`, `<host>.local`,
   `<host>` (when it matches the CA's) and every permitted LAN IPv4 (max 16). Re-issued when a name
   is missing, the CA changed, or < 30 days remain; checked at startup and every 2 minutes, hot-swapped
-  into the TLS listener (rustls, ring provider, ALPN `http/1.1`).
+  into the TLS listener (rustls, aws-lc-rs provider, ALPN `http/1.1`).
 

@@ -293,9 +293,9 @@ pub fn load_ca_der(dir: &Path) -> Option<Vec<u8>> {
     read(&dir.join(CA_CERT)).and_then(|p| pem_to_der(&p).ok())
 }
 
-/// rustls server config for a bundle (ring provider, HTTP/1.1 only so websockets keep working).
+/// rustls server config for a bundle (aws-lc-rs provider, HTTP/1.1 only so websockets keep working).
 pub fn server_config(bundle: &CertBundle) -> anyhow::Result<Arc<rustls::ServerConfig>> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let chain: Vec<CertificateDer<'static>> = bundle.chain.iter().map(|c| CertificateDer::from(c.clone())).collect();
     let key = PrivateKeyDer::try_from(bundle.key.clone()).map_err(|e| anyhow!("bad server key: {e}"))?;
     let mut cfg = rustls::ServerConfig::builder_with_provider(provider)
@@ -395,7 +395,7 @@ mod tests {
         let server_cfg = server_config(&b).expect("server cfg");
         let mut roots = rustls::RootCertStore::empty();
         roots.add(CertificateDer::from(b.ca_der.clone())).expect("root");
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let client_cfg = Arc::new(
             rustls::ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()

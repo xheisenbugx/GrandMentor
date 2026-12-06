@@ -28,8 +28,9 @@ axum = { version = "0.8", features = ["ws"] }
 tower = "0.5"
 tower-http = { version = "0.7", features = ["fs", "compression-gzip", "compression-br", "cors", "trace", "set-header", "limit"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json"] }
-# reqwest and axum-server are built without a bundled crypto provider; the workspace uses ring.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# reqwest and axum-server are built without a bundled crypto provider; TLS uses the aws-lc-rs provider
+# (rustls' recommended default; its ring provider is deprecated since 0.23.48 for lacking post-quantum key exchange).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 parking_lot = "0.13"
