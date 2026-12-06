@@ -1,0 +1,10 @@
+{
+  "android.placeholder.desc": "This part of GrandMentor is still being built for Android. Everything you do in other sections is saved on this device.",
+  "android.placeholder.title": "Coming soon",
+  "android.settings.clearData.button": "Clear data on this device",
+  "android.settings.clearData.confirmButton": "Clear",
+  "android.settings.clearData.confirmMessage": "This removes GrandMentor preferences and any in-progress state saved on this device. Your games, puzzles and lessons are not affected.",
+  "android.settings.clearData.confirmTitle": "Clear app preferences?",
+  "android.settings.clearData.desc": "Forget preferences and in-progress state saved in the app. Your games and progress are kept.",
+  "android.settings.themeSystem": "System"
+}

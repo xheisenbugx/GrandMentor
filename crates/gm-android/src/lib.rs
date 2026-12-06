@@ -6,6 +6,7 @@
 //! app side.
 
 pub mod bridge;
+pub mod chess;
 mod jni;
 
 pub use bridge::{Bridge, Config, Reply};

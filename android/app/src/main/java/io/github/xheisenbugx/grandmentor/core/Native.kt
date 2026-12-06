@@ -29,4 +29,7 @@ object Native {
     @JvmStatic external fun enginePoll(session: Long, timeoutMs: Long): String?
 
     @JvmStatic external fun engineClose(session: Long)
+
+    /** Replays `{"fen","moves"}` with the move rules (pure, microseconds; fine on the UI thread). */
+    @JvmStatic external fun chess(request: String): String
 }

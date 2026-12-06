@@ -164,3 +164,16 @@ pub extern "system" fn Java_io_github_xheisenbugx_grandmentor_core_Native_engine
         }
     });
 }
+
+/// `chess(requestJson)` → replayed game JSON (see [`crate::chess::position`]). Pure, needs no
+/// `init`, fast enough for the UI thread.
+#[no_mangle]
+pub extern "system" fn Java_io_github_xheisenbugx_grandmentor_core_Native_chess<'l>(
+    mut env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    request: JString<'l>,
+) -> jstring {
+    let request = read(&mut env, &request).unwrap_or_default();
+    let reply = guarded("{\"error\":\"internal error\"}".to_string(), || crate::chess::position(&request));
+    out(&mut env, Some(reply))
+}
