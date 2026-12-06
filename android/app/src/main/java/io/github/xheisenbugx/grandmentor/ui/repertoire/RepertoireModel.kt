@@ -3,6 +3,7 @@ package io.github.xheisenbugx.grandmentor.ui.repertoire
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.xheisenbugx.grandmentor.chess.Game
@@ -99,7 +100,7 @@ class RepertoireModel(
         private set
     var starters by mutableStateOf<List<Starter>>(emptyList())
         private set
-    var selected by mutableStateOf(0L)
+    var selected by mutableLongStateOf(0L)
         private set
     var drill by mutableStateOf<DrillState?>(null)
         private set

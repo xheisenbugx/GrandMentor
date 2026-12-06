@@ -65,8 +65,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -173,7 +173,11 @@ fun sanFormatter(): (String) -> String {
 
 /** The web's 860px breakpoint: sidebar + side-by-side board and panel. */
 @Composable
-fun isWideWindow(): Boolean = LocalConfiguration.current.screenWidthDp.dp >= SidebarBreakpoint
+fun isWideWindow(): Boolean = windowWidth() >= SidebarBreakpoint
+
+/** Current window width (the app shell switches layouts on the same number). */
+@Composable
+fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
 
 // ---------------------------------------------------------------------------------------------
 // Rich text: the web's tHtml (<strong>, <em>, <br>) and mdLite (**bold**, *italic*, paragraphs)
@@ -253,7 +257,7 @@ fun LevelPill(level: String?) {
 
 /** `.badge`: small rounded label. */
 @Composable
-fun Badge(text: String, bg: Color, fg: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+fun Badge(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Row(
         modifier.height(22.dp).clip(CircleShape).background(bg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -307,7 +311,7 @@ fun EcoTag(eco: String) {
 
 /** Row of [n] dots out of [total] (`.lrn-dots`). */
 @Composable
-fun Dots(filled: Int, total: Int, on: Color, size: Dp = 7.dp, gap: Dp = 3.dp, modifier: Modifier = Modifier, description: String? = null) {
+fun Dots(filled: Int, total: Int, on: Color, modifier: Modifier = Modifier, size: Dp = 7.dp, gap: Dp = 3.dp, description: String? = null) {
     val c = gm
     Row(
         modifier.then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
@@ -387,7 +391,7 @@ enum class CalloutKind { Info, Success, Warning }
 
 /** `.callout`: info / success / warning box with an icon. */
 @Composable
-fun Callout(text: AnnotatedString, icon: String = "info", kind: CalloutKind = CalloutKind.Info, modifier: Modifier = Modifier) {
+fun Callout(text: AnnotatedString, modifier: Modifier = Modifier, icon: String = "info", kind: CalloutKind = CalloutKind.Info) {
     val c = gm
     val (bg, edge, tint) = when (kind) {
         CalloutKind.Info -> Triple(c.accentSoft, c.accent, c.accentText)

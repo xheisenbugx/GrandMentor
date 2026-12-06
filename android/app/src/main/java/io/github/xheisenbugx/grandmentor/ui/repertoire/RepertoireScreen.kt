@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -99,6 +98,7 @@ import io.github.xheisenbugx.grandmentor.ui.openings.FeedbackBox
 import io.github.xheisenbugx.grandmentor.ui.openings.FxBox
 import io.github.xheisenbugx.grandmentor.ui.openings.LoadingBlock
 import io.github.xheisenbugx.grandmentor.ui.openings.MAX_LINE_PLIES
+import io.github.xheisenbugx.grandmentor.ui.openings.windowWidth
 import io.github.xheisenbugx.grandmentor.ui.openings.Msg
 import io.github.xheisenbugx.grandmentor.ui.openings.Panel
 import io.github.xheisenbugx.grandmentor.ui.openings.PanelTitle
@@ -264,7 +264,7 @@ private fun Header(model: RepertoireModel, modifier: Modifier) {
 @Composable
 private fun SideSwitch(model: RepertoireModel, modifier: Modifier, go: (String) -> Unit) {
     val c = gm
-    val narrow = LocalConfiguration.current.screenWidthDp < 560
+    val narrow = windowWidth() < 560.dp
     Row(
         modifier
             .then(if (narrow) Modifier.fillMaxWidth() else Modifier)

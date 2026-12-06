@@ -329,7 +329,7 @@ fun MasteryDots(p: DrillProgress?, need: Int) {
 @Composable
 private fun MasteredBadge() {
     val c = gm
-    Badge(t("endgames.mastered"), c.gold.copy(alpha = 0.16f), c.gold, GmIcons.icon("medal"), Modifier.border(1.dp, c.gold.copy(alpha = 0.45f), CircleShape))
+    Badge(t("endgames.mastered"), c.gold.copy(alpha = 0.16f), c.gold, Modifier.border(1.dp, c.gold.copy(alpha = 0.45f), CircleShape), GmIcons.icon("medal"))
 }
 
 @Composable

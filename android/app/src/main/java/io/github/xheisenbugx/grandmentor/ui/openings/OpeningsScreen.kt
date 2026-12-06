@@ -317,9 +317,9 @@ private fun OpeningCard(item: LibraryItem, rec: TrainRecord?, now: Long, images:
         Box {
             MiniBoard(item.fen, o.userSide, images)
             if (rec?.isLearned == true) {
-                Badge(t("openings.learned"), c.gold.copy(alpha = 0.16f).over(c.surface), if (c.isDark) c.gold else Color(0xFF7A5A00), GmIcons.icon("star-filled"), Modifier.align(Alignment.TopEnd).padding(6.dp))
+                Badge(t("openings.learned"), c.gold.copy(alpha = 0.16f).over(c.surface), if (c.isDark) c.gold else Color(0xFF7A5A00), Modifier.align(Alignment.TopEnd).padding(6.dp), GmIcons.icon("star-filled"))
             } else if (rec?.isDue(now) == true) {
-                Badge(t("openings.review"), c.warningSoft.over(c.surface), c.warningText, GmIcons.icon("clock"), Modifier.align(Alignment.TopEnd).padding(6.dp))
+                Badge(t("openings.review"), c.warningSoft.over(c.surface), c.warningText, Modifier.align(Alignment.TopEnd).padding(6.dp), GmIcons.icon("clock"))
             }
         }
         Spacer(Modifier.height(Space.s3))
