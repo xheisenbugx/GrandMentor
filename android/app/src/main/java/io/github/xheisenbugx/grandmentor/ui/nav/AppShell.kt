@@ -135,11 +135,13 @@ private fun Sidebar(active: String, onGo: (String) -> Unit) {
     val c = gm
     Column(
         Modifier
-            .width(228.dp)
             .fillMaxHeight()
             .background(c.bgElev)
             .drawBehind { drawRect(c.divider, Offset(size.width - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height)) }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+            // 228 dp of content plus the inset (a display cutout on a landscape phone), so the
+            // cutout never squeezes the wordmark and the labels.
+            .width(228.dp)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.s3, vertical = Space.s4),
     ) {
@@ -159,8 +161,9 @@ private fun Sidebar(active: String, onGo: (String) -> Unit) {
                     withStyle(SpanStyle(color = c.primaryText)) { append("Mentor") }
                 },
                 fontWeight = FontWeight.Black,
-                fontSize = FontSize.lg,
                 color = c.text,
+                fontSize = FontSize.lg,
+                maxLines = 1,
             )
         }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
