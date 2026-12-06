@@ -11,6 +11,9 @@ game review with move classifications, a mentor, puzzles, lessons, openings and 
 - **Frontend:** plain ES modules in `web/`, **no build step, no npm dependencies**. `web/vendor/chess.js` is vendored.
 - **Content:** `data/*.json` (openings, puzzles, courses, endgames), validated at load time.
 - **Contract:** [`docs/CONTRACT.md`](docs/CONTRACT.md) is the source of truth for every REST/WebSocket endpoint, JSON shape and frontend component API. Update it in the same PR whenever you change an interface.
+- **Android app:** `android/` (Kotlin + Jetpack Compose) runs the same backend in-process through `crates/gm-android`
+  (JNI). It reuses `gm_server::api::router()`, `data/` and the web locales, so API, content and string changes reach it
+  automatically. See [`android/README.md`](android/README.md).
 - More docs: [`docs/FEATURES.md`](docs/FEATURES.md) (chess.com feature research), [`docs/STYLEGUIDE.md`](docs/STYLEGUIDE.md) (design tokens and CSS classes).
 
 ## Commands
@@ -24,6 +27,7 @@ cargo test -p gm-content                         # validates every move in data/
 cargo deny check                                 # advisories, licenses, sources (install: cargo install cargo-deny --locked)
 node tools/qa/check-syntax.mjs                   # syntax of every JS file in web/, tools/, tests/
 node --test 'tests/js/**/*.test.mjs'             # JS unit tests (zero dependencies)
+(cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug)   # Android app (needs the SDK/NDK; see android/README.md)
 ```
 
 Note: plain `node --check file.js` does **not** reliably catch syntax errors in these module files. `check-syntax.mjs`

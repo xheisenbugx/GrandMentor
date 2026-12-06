@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Every other UI string comes from the web locales (assets/i18n), so both apps share one
+         translation source. -->
+    <string name="app_name" translatable="false">GrandMentor</string>
+</resources>
