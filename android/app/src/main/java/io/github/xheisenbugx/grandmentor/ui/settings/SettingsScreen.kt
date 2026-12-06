@@ -239,6 +239,9 @@ private fun Sections(s: Settings, set: ((Settings) -> Settings) -> Unit, preview
 
     SoundsCard(s, set)
     AccessibilityCard(s, set)
+    FirstWeekSettingsSlot()
+    BackupSection()
+    MentorSection()
     DangerCard()
 }
 
@@ -376,6 +379,7 @@ private fun AccessibilityCard(s: Settings, set: ((Settings) -> Settings) -> Unit
         )
         SwitchRow(t("a11y.settings.announce.title"), t("a11y.settings.announce.desc"), s.announceMoves, { v -> set { it.copy(announceMoves = v) } })
         SwitchRow(t("a11y.speech.title"), t("a11y.speech.desc"), s.speakMoves, { v -> set { it.copy(speakMoves = v) } })
+        SpeechTryIt()
         if (s.speakMoves) SwitchRow(t("a11y.speech.own.title"), t("a11y.speech.own.desc"), s.speakOwnMoves, { v -> set { it.copy(speakOwnMoves = v) } })
         SettingRow(t("a11y.settings.scale.title"), t("a11y.settings.scale.desc"), divider = false) {}
         Segmented(
