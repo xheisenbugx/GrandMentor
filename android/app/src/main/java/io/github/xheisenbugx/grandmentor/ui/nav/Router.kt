@@ -129,7 +129,8 @@ class Navigator(start: Route = Route("/")) {
 
     fun go(route: Route) {
         if (current.sameAs(route)) return
-        if (NAV.any { it.path == route.path } || route.path == "/more") {
+        // A tab root with a query (e.g. `#/puzzles?play=1`) is a sub-page: it pushes, so Back returns.
+        if ((NAV.any { it.path == route.path } && route.query.isEmpty()) || route.path == "/more") {
             // Home stays at the bottom (keeping its state), so Back from a tab returns home.
             val home = stack.firstOrNull { it.path == "/" && it.query.isEmpty() } ?: Route("/")
             stack.clear()
