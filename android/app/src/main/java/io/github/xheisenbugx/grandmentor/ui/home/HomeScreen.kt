@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -270,13 +272,16 @@ private fun Hero(data: HomeData?, narrow: Boolean, compact: Boolean) {
                     drawRect(Brush.radialGradient(listOf(c.primarySoft, Color.Transparent), center = Offset.Zero, radius = size.maxDimension * 0.75f))
                 },
         ) {
-            Text(
-                "♞",
-                fontSize = 180.sp,
-                lineHeight = 180.sp,
-                color = c.text.copy(alpha = 0.04f),
-                modifier = Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = 48.dp).clearAndSetSemantics {},
-            )
+            // Decoration only: matchParentSize so the big glyph never makes the card taller.
+            Box(Modifier.matchParentSize().clipToBounds()) {
+                Text(
+                    "♞",
+                    fontSize = 180.sp,
+                    lineHeight = 180.sp,
+                    color = c.text.copy(alpha = 0.04f),
+                    modifier = Modifier.align(Alignment.BottomEnd).wrapContentSize(unbounded = true).offset(x = 10.dp, y = 48.dp).clearAndSetSemantics {},
+                )
+            }
             if (data == null) {
                 Column(Modifier.padding(if (narrow) Space.s5 else Space.s6)) {
                     Skeleton(Modifier.fillMaxWidth(0.4f).height(22.dp))
