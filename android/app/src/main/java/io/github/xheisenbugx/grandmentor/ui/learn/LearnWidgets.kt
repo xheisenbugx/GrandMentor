@@ -583,6 +583,6 @@ fun DecoratedCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     io.github.xheisenbugx.grandmentor.ui.components.GmCard(modifier, androidx.compose.foundation.layout.PaddingValues(0.dp), onClick) {
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).drawBehind(decor).padding(padding), content = content)
+        Column(Modifier.fillMaxWidth().drawBehind(decor).padding(padding), content = content)
     }
 }

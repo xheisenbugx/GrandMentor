@@ -162,25 +162,24 @@ private fun DrillsHub() {
             }
         } else {
             val byId = s.associateBy { it.id }
-            // The first card spans two columns (web `.drl-grid > .drl-card:first-child`).
-            val rows = ArrayList<List<String>>()
-            var rest = DRILL_IDS
-            if (cols > 1) { rows.add(listOf(rest[0])); rest = rest.drop(1) }
-            rows.addAll(rest.chunked(cols))
+            // The first card spans two columns (web `.drl-grid > .drl-card:first-child`):
+            // 3 columns → [first(2) + second], then rows of three; 2 columns → [first], then pairs.
+            val rows: List<List<String>> = when (cols) {
+                1 -> DRILL_IDS.map { listOf(it) }
+                2 -> listOf(DRILL_IDS.take(1)) + DRILL_IDS.drop(1).chunked(2)
+                else -> listOf(DRILL_IDS.take(2)) + DRILL_IDS.drop(2).chunked(3)
+            }
             rows.forEachIndexed { ri, row ->
                 pageItem("row-$ri-$cols") {
                     Row(Modifier.fillMaxWidth().padding(bottom = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
                         if (ri == 0 && cols > 1) {
                             Box(Modifier.weight(2f)) { DrillCard(row[0], byId[row[0]], big = true) }
-                            if (cols == 3) {
-                                Box(Modifier.weight(1f)) { DRILL_IDS.getOrNull(1)?.let { DrillCard(it, byId[it]) } }
-                            }
+                            row.getOrNull(1)?.let { Box(Modifier.weight(1f)) { DrillCard(it, byId[it]) } }
                         } else {
                             for (i in 0 until cols) Box(Modifier.weight(1f)) { row.getOrNull(i)?.let { DrillCard(it, byId[it]) } }
                         }
                     }
                 }
-                if (ri == 0 && cols == 3) rest = rest.drop(1)
             }
         }
     }

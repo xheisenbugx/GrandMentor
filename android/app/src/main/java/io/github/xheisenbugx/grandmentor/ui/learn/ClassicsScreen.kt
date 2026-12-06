@@ -523,9 +523,10 @@ private fun ClassicPanel(p: ClassicPlayer, modifier: Modifier, wide: Boolean) {
     val c = gm
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
         if (!wide) Controls(p)
-        Narration(p, if (wide) Modifier.heightIn(max = 340.dp) else Modifier, wide)
+        // On wide screens the narration and the moves share the column height, so neither can squeeze the other to nothing.
+        Narration(p, if (wide) Modifier.weight(1f, fill = false).heightIn(max = 340.dp) else Modifier, wide)
         Panel(if (wide) Modifier.weight(1f) else Modifier) {
-            Moments(p)
+            Moments(p, wide)
             HorizontalDivider(color = c.divider, thickness = 1.dp)
             MoveList(
                 p.line.sans.map { ListedMove(it) }, p.cur, { ply -> p.userGo(ply) },
@@ -692,11 +693,15 @@ private fun QuestionView(p: ClassicPlayer, a: ClassicQ) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Moments(p: ClassicPlayer) {
+private fun Moments(p: ClassicPlayer, wide: Boolean) {
     val c = gm
     val chips = p.chips
     if (chips.isEmpty()) return
-    Column(Modifier.padding(Space.s3), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+    // Wide panel: cap the chips so the move list below always keeps room; the chips scroll.
+    Column(
+        (if (wide) Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()) else Modifier).padding(Space.s3),
+        verticalArrangement = Arrangement.spacedBy(Space.s2),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(GmIcons.icon("star"), null, tint = c.textSubtle, modifier = Modifier.size(14.dp))
             Text(t("classics.player.keyMoments").uppercase(), fontSize = FontSize.xs, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = c.textSubtle)
