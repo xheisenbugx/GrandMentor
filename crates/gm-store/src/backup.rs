@@ -1341,4 +1341,25 @@ mod tests {
             assert_eq!(json_to_sql(&j), v);
         }
     }
+
+    /// A REAL column whose value came from an `f32` (e.g. 10.15f32 = 10.149999618530273) must read
+    /// back exactly from the backup JSON, or merge does not recognise the existing row and the
+    /// insert hits the UNIQUE `fen_key` ("couldn't be restored").
+    #[test]
+    fn merge_matches_rows_with_f32_reals() {
+        let s = Store::open_in_memory().unwrap();
+        s.add_mistakes(&[crate::srs::NewMistake {
+            fen: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3".into(),
+            played_uci: "f1c4".into(),
+            best_uci: "f1b5".into(),
+            solution: vec!["f1b5".into()],
+            win_chance_loss: 10.15,
+            ..Default::default()
+        }])
+        .unwrap();
+        let file = parse_backup(&s.export_backup(false).unwrap()).unwrap();
+        let rep = s.import_backup(&file, ImportMode::Merge, ImportSource::File).unwrap();
+        assert_eq!(rep.failed, 0, "{rep:?}");
+        assert_eq!(rep.inserted, 0, "{rep:?}");
+    }
 }
