@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -88,6 +89,16 @@ fun AppShell(nav: Navigator, screen: ScreenContent) {
     val c = gm
     val holder = rememberSaveableStateHolder()
     BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    // Drop the saved state of entries that left the back stack, so it does not pile up in the
+    // activity's saved state over a long session.
+    val liveIds = nav.stack.map { it.id }
+    val seenIds = remember { mutableSetOf<Long>() }
+    SideEffect {
+        val live = liveIds.toSet()
+        seenIds.filter { it !in live }.forEach { holder.removeState(it) }
+        seenIds.retainAll(live)
+        seenIds.addAll(live)
+    }
     CompositionLocalProvider(LocalNavigator provides nav) {
         BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
             val wide = maxWidth >= SidebarBreakpoint
@@ -95,7 +106,7 @@ fun AppShell(nav: Navigator, screen: ScreenContent) {
             val m = match(route)
             val activeNav = m?.nav ?: ""
             Row(Modifier.fillMaxSize()) {
-                if (wide) Sidebar(activeNav) { nav.go(it) }
+                if (wide) Sidebar(activeNav) { nav.tab(it) }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         AnimatedContent(
@@ -112,7 +123,7 @@ fun AppShell(nav: Navigator, screen: ScreenContent) {
                             }
                         }
                     }
-                    if (!wide) BottomBar(activeNav) { nav.go(it) }
+                    if (!wide) BottomBar(activeNav) { nav.tab(it) }
                 }
             }
         }
@@ -259,7 +270,7 @@ fun MoreScreen() {
                     .heightIn(min = 76.dp)
                     .clip(RoundedCornerShape(Radius.md))
                     .background(c.surface)
-                    .clickable(role = Role.Button) { nav.go(item.path) }
+                    .clickable(role = Role.Button) { nav.tab(item.path) }
                     .padding(Space.s3),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
