@@ -151,7 +151,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
         private set
     var showGameOver by mutableStateOf(false)
     var ratingUpdate by mutableStateOf<AdaptiveResult?>(null)
-        private set
+        internal set
     var savedId by mutableStateOf<Long?>(null)
         private set
 

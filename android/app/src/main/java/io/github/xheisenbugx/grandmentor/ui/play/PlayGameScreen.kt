@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -660,9 +658,9 @@ private fun GameOverDialog(state: PlayGameState, profile: Profile?, actions: Gam
                 GmButton(t("play.after.review"), { scope.launch { if (state.goReview()) close() } }, kind = ButtonKind.Primary, icon = GmIcons.icon("sparkles"))
             }
         },
+        decoration = if (o == "win") ({ Confetti() }) else null,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-            if (o == "win") Confetti()
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 when (o) {
                     "win" -> ResultIcon("trophy", c.primarySoft, c.primaryText)
@@ -691,7 +689,7 @@ private fun GameOverDialog(state: PlayGameState, profile: Profile?, actions: Gam
                 }
             }
             RatingLine(state)
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            WrapRow(Modifier.fillMaxWidth(), hGap = Space.s2, vGap = 4.dp, center = true) {
                 GmBadge(t("play.gameOver.moves", "count" to (state.plies + 1) / 2))
                 state.openingName?.let { GmBadge(it, colors = Badges.info(), modifier = Modifier.widthIn(max = 160.dp)) }
                 if (state.hintsUsed > 0) GmBadge(t("play.gameOver.hints", "count" to state.hintsUsed), colors = Badges.warning())
@@ -708,7 +706,6 @@ private fun GameOverDialog(state: PlayGameState, profile: Profile?, actions: Gam
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RatingLine(state: PlayGameState) {
     val c = gm
@@ -720,10 +717,7 @@ private fun RatingLine(state: PlayGameState) {
             .padding(horizontal = Space.s4, vertical = Space.s2),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
+        WrapRow(Modifier.fillMaxWidth(), hGap = Space.s2, vGap = 2.dp, center = true) {
             Text(t("play.estimate.label"), fontSize = FontSize.sm, color = c.textMuted)
             Text("~$rating", fontSize = FontSize.lg, fontWeight = FontWeight.Bold, color = c.text)
             val d = r.delta

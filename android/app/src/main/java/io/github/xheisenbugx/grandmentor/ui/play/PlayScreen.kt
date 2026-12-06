@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -535,13 +533,12 @@ private fun SetupHead(ctx: PlayCtx) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EstimateLine(e: AdaptiveEstimate?) {
     val c = gm
     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(GmIcons.icon("chart"), null, tint = c.primaryText, modifier = Modifier.padding(top = 1.dp).size(14.dp))
-        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { EstimateText(e) }
+        WrapRow(hGap = 6.dp, vGap = 2.dp) { EstimateText(e) }
     }
 }
 
@@ -612,23 +609,17 @@ private fun LazyListScope.setupItems(ctx: PlayCtx, saved: SavedPlayGame?, sel: S
 
 @Composable
 private fun ResumeCard(saved: SavedPlayGame, h: SetupHandlers) {
-    val c = gm
     val b = saved.bot ?: return
     val moves = (saved.moves.size + 1) / 2
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(c.primarySoft)
-            .border(1.dp, mix(c.primary, 0.4f, Color.Transparent), RoundedCornerShape(Radius.md)).padding(Space.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s3),
-    ) {
-        BotAvatar(b, 32.dp)
-        Column(Modifier.weight(1f)) {
-            Text(t("play.resume.title", "name" to b.name), fontWeight = FontWeight.SemiBold, color = c.text, fontSize = FontSize.md)
-            Text(t(if (saved.userColor == "w") "play.resume.detailWhite" else "play.resume.detailBlack", "count" to moves), fontSize = FontSize.xs, color = c.textSubtle)
-        }
-        GmButton(t("play.resume.resume"), { h.resume(saved) }, kind = ButtonKind.Primary, size = ButtonSize.Small, icon = GmIcons.icon("play"))
-        GmButton(null, h.discard, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("trash"), contentDescription = t("play.resume.discardAria"))
-    }
+    ResumeShell(
+        leading = { BotAvatar(b, 32.dp) },
+        title = t("play.resume.title", "name" to b.name),
+        detail = t(if (saved.userColor == "w") "play.resume.detailWhite" else "play.resume.detailBlack", "count" to moves),
+        resumeLabel = t("play.resume.resume"),
+        onResume = { h.resume(saved) },
+        discardAria = t("play.resume.discardAria"),
+        onDiscard = h.discard,
+    )
 }
 
 @Composable
@@ -667,7 +658,6 @@ private fun PracticeCard(pr: Practice, onNormal: () -> Unit) {
 
 private fun categoryLabel(i18n: I18n, id: String): String = if (i18n.has("play.categories.$id.label")) i18n.t("play.categories.$id.label") else id
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Hero(sel: Selection, showGreeting: Boolean) {
     val c = gm
@@ -687,7 +677,7 @@ private fun Hero(sel: Selection, showGreeting: Boolean) {
                     Text(b.name, fontSize = FontSize.xl, fontWeight = FontWeight.Black, color = c.text, lineHeight = 24.sp, modifier = Modifier.weight(1f, fill = false))
                     Text(eloText, fontSize = FontSize.md, fontWeight = FontWeight.SemiBold, color = c.textSubtle)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WrapRow(hGap = Space.s2, vGap = 4.dp) {
                     if (adaptive) GmBadge(t("play.adaptive.badge"), colors = Badges.gold(), icon = GmIcons.icon("bolt"))
                     if (!adaptive && b.style.isNotBlank() && !b.style.equals(b.category, ignoreCase = true)) {
                         val st = if (i18n.has("play.styles.${b.style}")) i18n.t("play.styles.${b.style}") else b.style
@@ -744,14 +734,13 @@ private fun AdaptiveCard(ab: Bot, estimate: AdaptiveEstimate?, selected: Boolean
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BotGroup(catId: String, list: List<Bot>, sel: Selection, h: SetupHandlers) {
     val c = gm
     val i18n = LocalI18n.current
     val label = if (catId == "__other") t("play.categories.more") else categoryLabel(i18n, catId)
     Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        WrapRow(hGap = Space.s2, vGap = 4.dp) {
             GmBadge(label, colors = Badges.level(if (catId == "coach") "beginner" else catId), modifier = Modifier.semantics { heading() })
             if (catId != "__other") Text(t("play.categories.$catId.blurb"), fontSize = FontSize.xs, color = c.textSubtle)
         }

@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -471,24 +469,18 @@ private fun LazyListScope.localSetupItems(saved: SavedLocalGame?, f: SetupForm, 
 
 @Composable
 private fun LocalResumeCard(saved: SavedLocalGame, onResume: () -> Unit, onDiscard: () -> Unit) {
-    val c = gm
     val i18n = LocalI18n.current
     val w = cleanName(saved.white).ifEmpty { i18n.t("local.white") }
     val b = cleanName(saved.black).ifEmpty { i18n.t("local.black") }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(c.primarySoft)
-            .border(1.dp, mix(c.primary, 0.4f, Color.Transparent), RoundedCornerShape(Radius.md)).padding(Space.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s3),
-    ) {
-        KingPair(30.dp)
-        Column(Modifier.weight(1f)) {
-            Text(t("local.resume.title", "white" to w, "black" to b), fontWeight = FontWeight.SemiBold, color = c.text, fontSize = FontSize.md, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(t("local.resume.detail", "count" to (saved.moves.size + 1) / 2), fontSize = FontSize.xs, color = c.textSubtle)
-        }
-        GmButton(t("local.resume.resume"), onResume, kind = ButtonKind.Primary, size = ButtonSize.Small, icon = GmIcons.icon("play"))
-        GmButton(null, onDiscard, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("trash"), contentDescription = t("local.resume.discardAria"))
-    }
+    ResumeShell(
+        leading = { KingPair(30.dp) },
+        title = t("local.resume.title", "white" to w, "black" to b),
+        detail = t("local.resume.detail", "count" to (saved.moves.size + 1) / 2),
+        resumeLabel = t("local.resume.resume"),
+        onResume = onResume,
+        discardAria = t("local.resume.discardAria"),
+        onDiscard = onDiscard,
+    )
 }
 
 @Composable
@@ -511,7 +503,10 @@ private fun PlayerRow(side: Side, value: String, onChange: (String) -> Unit, sho
     val sideLabel = t(if (side == Side.White) "local.white" else "local.black")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
         KingAvatar(side, 36.dp)
-        if (showSide) Text(sideLabel, fontWeight = FontWeight.SemiBold, color = c.textMuted, fontSize = FontSize.sm, modifier = Modifier.width(56.dp))
+        // `.lc-player-side`: hidden on narrow screens, as on the web (the king avatar and the field label name the side).
+        if (showSide) {
+            Text(sideLabel.uppercase(), fontWeight = FontWeight.Bold, color = c.textSubtle, fontSize = FontSize.xs, letterSpacing = 0.6.sp, maxLines = 1, modifier = Modifier.width(64.dp))
+        }
         GmTextField(
             value = value,
             onValueChange = { onChange(it.take(MAX_NAME)) },
@@ -778,7 +773,6 @@ private fun TurnIcon(icon: String, tint: Color, size: Dp) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.LocalMovesPanel(state: LocalGameState, strip: Boolean, showHeader: Boolean) {
     val c = gm
@@ -787,7 +781,7 @@ private fun ColumnScope.LocalMovesPanel(state: LocalGameState, strip: Boolean, s
         PanelHeader("list") {
             Text(t("local.game.moves"), fontWeight = FontWeight.SemiBold, color = c.text)
             Spacer(Modifier.weight(1f))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+            WrapRow(hGap = Space.s1, vGap = 2.dp) {
                 if (state.tc.id != "none") GmBadge(tcLabel(i18n, state.tc, "local"), icon = GmIcons.icon("clock"))
                 if (state.customStart) GmBadge(t("local.game.customBadge"), colors = Badges.info())
             }
@@ -963,7 +957,6 @@ private fun AskModal(title: String, message: String, icon: String, yes: String, 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LocalGameOver(state: LocalGameState, actions: LocalActions) {
     val c = gm
@@ -981,9 +974,9 @@ private fun LocalGameOver(state: LocalGameState, actions: LocalActions) {
                 GmButton(t("local.after.review"), { scope.launch { if (state.goReview()) close() } }, kind = ButtonKind.Primary, icon = GmIcons.icon("sparkles"))
             }
         },
+        decoration = if (win != null) ({ Confetti() }) else null,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-            if (win != null) Confetti()
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (win != null) ResultIcon("trophy", mix(c.gold, 0.22f, Color.Transparent), c.gold) else ResultIcon("handshake", c.surface2, c.textMuted)
                 Spacer(Modifier.height(Space.s2))
@@ -1004,7 +997,7 @@ private fun LocalGameOver(state: LocalGameState, actions: LocalActions) {
                 )
                 GoPlayer(state, Side.Black, win)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WrapRow(Modifier.fillMaxWidth(), hGap = Space.s2, vGap = 4.dp, center = true) {
                 GmBadge(t("local.gameOver.moves", "count" to (state.plies + 1) / 2))
                 if (state.tc.id != "none") GmBadge(tcLabel(i18n, state.tc, "local"))
                 if (state.takebacks > 0) GmBadge(t("local.gameOver.takebacks", "count" to state.takebacks), colors = Badges.warning())

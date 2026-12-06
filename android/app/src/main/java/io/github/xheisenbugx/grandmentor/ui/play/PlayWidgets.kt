@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -125,6 +129,99 @@ fun GmBadge(text: String, modifier: Modifier = Modifier, colors: Pair<Color, Col
     ) {
         if (icon != null) Icon(icon, null, tint = colors.second, modifier = Modifier.size(12.dp))
         Text(text, fontSize = FontSize.xs, fontWeight = FontWeight.Bold, color = colors.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A wrapping row (CSS `flex-wrap: wrap`). Unlike FlowRow, every child is measured against the full row width, so a
+ * badge that does not fit the rest of a line moves to the next line whole instead of being squeezed to "..".
+ */
+@Composable
+fun WrapRow(
+    modifier: Modifier = Modifier,
+    hGap: Dp = 0.dp,
+    vGap: Dp = 0.dp,
+    center: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val child = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(child) }
+        val maxW = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val gx = hGap.roundToPx()
+        val gy = vGap.roundToPx()
+        val lines = mutableListOf<MutableList<Placeable>>()
+        val lineW = mutableListOf<Int>()
+        for (p in placeables) {
+            val last = lines.lastOrNull()
+            if (last != null && lineW.last() + gx + p.width <= maxW) {
+                last += p
+                lineW[lineW.lastIndex] = lineW.last() + gx + p.width
+            } else {
+                lines += mutableListOf(p)
+                lineW += p.width
+            }
+        }
+        val contentW = (lineW.maxOrNull() ?: 0).coerceAtMost(maxW)
+        val width = (if (center && constraints.hasBoundedWidth) maxW else contentW).coerceAtLeast(constraints.minWidth)
+        val lineH = lines.map { l -> l.maxOf { it.height } }
+        val height = (lineH.sum() + gy * (lines.size - 1).coerceAtLeast(0)).coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            var y = 0
+            lines.forEachIndexed { i, l ->
+                var x = if (center) ((width - lineW[i]) / 2).coerceAtLeast(0) else 0
+                for (p in l) {
+                    p.placeRelative(x, y + (lineH[i] - p.height) / 2)
+                    x += p.width + gx
+                }
+                y += lineH[i] + gy
+            }
+        }
+    }
+}
+
+/**
+ * The resume card shell shared by Play and Play a friend (`.resume-card`, `.lc-resume`). When the card is narrow the
+ * buttons move under the text so the title keeps the full width.
+ */
+@Composable
+fun ResumeShell(
+    leading: @Composable () -> Unit,
+    title: String,
+    detail: String,
+    resumeLabel: String,
+    onResume: () -> Unit,
+    discardAria: String,
+    onDiscard: () -> Unit,
+) {
+    val c = gm
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(c.primarySoft)
+            .border(1.dp, mix(c.primary, 0.4f, Color.Transparent), RoundedCornerShape(Radius.md)),
+    ) {
+        val stacked = maxWidth < 400.dp
+        val text: @Composable RowScope.() -> Unit = {
+            leading()
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, color = c.text, fontSize = FontSize.md, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, fontSize = FontSize.xs, color = c.textSubtle)
+            }
+        }
+        val buttons: @Composable RowScope.() -> Unit = {
+            GmButton(resumeLabel, onResume, kind = ButtonKind.Primary, size = ButtonSize.Small, icon = GmIcons.icon("play"))
+            GmButton(null, onDiscard, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("trash"), contentDescription = discardAria)
+        }
+        if (stacked) {
+            Column(Modifier.fillMaxWidth().padding(Space.s3), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3), content = text)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = buttons)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(Space.s3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+                text()
+                buttons()
+            }
+        }
     }
 }
 
@@ -457,11 +554,12 @@ fun GmModal(
     title: String,
     onDismiss: () -> Unit,
     actions: @Composable FlowRowScope.() -> Unit,
+    decoration: (@Composable BoxScope.() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val c = gm
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
+        Box(
             Modifier
                 .padding(Space.s4)
                 .widthIn(max = 480.dp)
@@ -471,23 +569,37 @@ fun GmModal(
                 .background(c.surface)
                 .border(1.dp, c.border, RoundedCornerShape(Radius.xl)),
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s2, top = Space.s3, bottom = Space.s2), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = FontSize.xl, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-                GmButton(null, onDismiss, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("x"), contentDescription = t("common.close"))
-            }
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Space.s5, vertical = Space.s2),
-                content = body,
-            )
-            FlowRow(
-                Modifier.fillMaxWidth().padding(Space.s4),
-                horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(Space.s2),
-                itemVerticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
+            // Drawn first, so the dialog's text and controls always sit on top of it.
+            decoration?.invoke(this)
+            Column(Modifier.fillMaxWidth()) { ModalContent(title, onDismiss, actions, body) }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.ModalContent(
+    title: String,
+    onDismiss: () -> Unit,
+    actions: @Composable FlowRowScope.() -> Unit,
+    body: @Composable ColumnScope.() -> Unit,
+) {
+    val c = gm
+    Row(Modifier.fillMaxWidth().padding(start = Space.s5, end = Space.s2, top = Space.s3, bottom = Space.s2), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = FontSize.xl, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+        GmButton(null, onDismiss, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("x"), contentDescription = t("common.close"))
+    }
+    Column(
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Space.s5, vertical = Space.s2),
+        content = body,
+    )
+    FlowRow(
+        Modifier.fillMaxWidth().padding(Space.s4),
+        horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(Space.s2),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        content = actions,
+    )
 }
 
 /** A round icon badge (`.go-icon`). */
@@ -543,9 +655,12 @@ internal fun rememberMd(text: String): AnnotatedString {
     return remember(text, codeBg) { mdLite(text, codeBg) }
 }
 
-/** A short burst of falling confetti (web `confetti({kind: 'fall'})`); skipped with reduced motion. */
+/**
+ * A short burst of falling confetti (web `confetti({kind: 'fall'})`); skipped with reduced motion. Use it as a
+ * [GmModal] decoration: it fills the dialog and falls behind the dialog's content, never over its text.
+ */
 @Composable
-fun Confetti(modifier: Modifier = Modifier) {
+fun BoxScope.Confetti() {
     if (LocalBoardPrefs.current.animationMs == 0) return
     val c = gm
     val colors = listOf(c.primary, c.gold, c.accent, c.accentText, c.cls.brilliant, c.cls.mistake)
@@ -553,14 +668,14 @@ fun Confetti(modifier: Modifier = Modifier) {
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) { progress.animateTo(1f, tween(2200, easing = androidx.compose.animation.core.LinearEasing)) }
     if (progress.value >= 1f) return
-    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().heightIn(min = 1.dp).height(0.dp)) {
+    androidx.compose.foundation.Canvas(Modifier.matchParentSize().testTag(CONFETTI_TAG)) {
         val p = progress.value
         for ((i, pc) in pieces.withIndex()) {
             val t0 = pc.delay
             val local = ((p - t0) / (1f - t0)).coerceIn(0f, 1f)
             if (local <= 0f || local >= 1f) continue
             val x = size.width * pc.x + kotlin.math.sin((local * 6 + pc.phase).toDouble()).toFloat() * 14.dp.toPx()
-            val y = -20.dp.toPx() + local * 420.dp.toPx()
+            val y = -20.dp.toPx() + local * (size.height + 40.dp.toPx())
             val col = colors[i % colors.size].copy(alpha = 1f - local * 0.6f)
             rotate(pc.spin * local * 720f, androidx.compose.ui.geometry.Offset(x, y)) {
                 drawRect(col, androidx.compose.ui.geometry.Offset(x - 4.dp.toPx(), y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(8.dp.toPx(), 4.dp.toPx()))
@@ -568,6 +683,8 @@ fun Confetti(modifier: Modifier = Modifier) {
         }
     }
 }
+
+internal const val CONFETTI_TAG = "play.confetti"
 
 private class ConfettiPiece(r: kotlin.random.Random) {
     val x = r.nextFloat()
