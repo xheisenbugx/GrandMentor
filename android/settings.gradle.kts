@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "GrandMentor"
 include(":app")
+include(":baselineprofile")
