@@ -1,0 +1,10 @@
+{
+  "android.placeholder.desc": "Dieser Teil von GrandMentor wird gerade für Android gebaut. Alles, was du in anderen Bereichen machst, wird auf diesem Gerät gespeichert.",
+  "android.placeholder.title": "Bald verfügbar",
+  "android.settings.clearData.button": "Daten auf diesem Gerät löschen",
+  "android.settings.clearData.confirmButton": "Löschen",
+  "android.settings.clearData.confirmMessage": "Damit werden die GrandMentor-Einstellungen und alle auf diesem Gerät gespeicherten laufenden Zustände entfernt. Deine Partien, Aufgaben und Lektionen bleiben unberührt.",
+  "android.settings.clearData.confirmTitle": "App-Einstellungen löschen?",
+  "android.settings.clearData.desc": "Vergisst die in der App gespeicherten Einstellungen und laufenden Zustände. Deine Partien und dein Fortschritt bleiben erhalten.",
+  "android.settings.themeSystem": "System"
+}

@@ -107,6 +107,8 @@ enum class BoardTheme(val key: String, val light: Color, val dark: Color, val co
     Blue("blue", Color(0xFFDEE3E6), Color(0xFF8CA2AD), Color(0xFF8CA2AD), Color(0xFFDEE3E6)),
     Purple("purple", Color(0xFFEFEAF6), Color(0xFF8877B7), Color(0xFF8877B7), Color(0xFFEFEAF6)),
     Gray("gray", Color(0xFFE2E2E0), Color(0xFF9A9C9E), Color(0xFF8A8C8E), Color(0xFFF0F0EE)),
+    // High contrast: near-white vs. a deep slate blue (4.6:1 between squares), bold coordinates.
+    Contrast("contrast", Color(0xFFFFFFFF), Color(0xFF56708F), Color(0xFF1D2A3A), Color(0xFFFFFFFF)),
     ;
 
     companion object {

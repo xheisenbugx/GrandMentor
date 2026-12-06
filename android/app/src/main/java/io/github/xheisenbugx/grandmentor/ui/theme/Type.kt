@@ -34,7 +34,8 @@ private fun style(size: Int, weight: Int, lineHeight: Double, tracking: Double =
     fontFamily = Inter,
     fontSize = size.sp,
     fontWeight = FontWeight(weight),
-    lineHeight = (size * lineHeight).sp,
+    // Relative, so a Text that only changes fontSize keeps the same proportions.
+    lineHeight = lineHeight.em,
     letterSpacing = tracking.em,
 )
 

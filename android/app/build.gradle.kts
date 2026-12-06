@@ -142,6 +142,7 @@ val webAssets = tasks.register<WebAssetsTask>("gmAssets") {
     sources.from(
         fileTree(repoRoot.resolve("data")) { include("*.json", "i18n/**") },
         fileTree(repoRoot.resolve("web/locales")),
+        fileTree(repoRoot.resolve("android/i18n")),
         fileTree(repoRoot.resolve("web/img/pieces")),
         repoRoot.resolve("tools/android/export-locales.mjs"),
     )

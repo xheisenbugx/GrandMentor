@@ -1,0 +1,10 @@
+{
+  "android.placeholder.desc": "Cette partie de GrandMentor est encore en préparation pour Android. Tout ce que tu fais dans les autres sections est enregistré sur cet appareil.",
+  "android.placeholder.title": "Bientôt disponible",
+  "android.settings.clearData.button": "Effacer les données de cet appareil",
+  "android.settings.clearData.confirmButton": "Effacer",
+  "android.settings.clearData.confirmMessage": "Cela supprime les préférences de GrandMentor et tout état en cours enregistré sur cet appareil. Tes parties, problèmes et leçons ne sont pas touchés.",
+  "android.settings.clearData.confirmTitle": "Effacer les préférences de l’app ?",
+  "android.settings.clearData.desc": "Oublie les préférences et l’état en cours enregistrés dans l’app. Tes parties et ta progression sont conservées.",
+  "android.settings.themeSystem": "Système"
+}
