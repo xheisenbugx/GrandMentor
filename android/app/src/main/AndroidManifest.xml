@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No INTERNET permission yet: the app is fully offline. The optional mentor (Claude) adds it
-         in its own PR. -->
+    <!-- Only the optional mentor uses the network: with a Claude API key saved in Settings → Mentor,
+         questions go to api.anthropic.com over HTTPS. Everything else stays on the device. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".GrandMentorApp"

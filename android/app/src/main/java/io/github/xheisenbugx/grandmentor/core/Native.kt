@@ -10,6 +10,12 @@ object Native {
         System.loadLibrary("gm_android")
     }
 
+    /**
+     * Gives the Rust HTTPS client (rustls-platform-verifier) the app [context] so it can check
+     * certificates against the Android trust store. Call once, before [init]. `null` on success.
+     */
+    @JvmStatic external fun initTls(context: android.content.Context): String?
+
     /** Starts the in-process backend once. Returns `null` on success, else the error text. */
     @JvmStatic external fun init(dataDir: String, dbPath: String, cores: Int, apiKey: String?, model: String?): String?
 

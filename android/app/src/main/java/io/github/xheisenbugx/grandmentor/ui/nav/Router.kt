@@ -23,6 +23,9 @@ data class Route(val path: String, val query: Map<String, String> = emptyMap(), 
         private var counter = 0L
         private fun nextId(): Long = synchronized(this) { ++counter }
 
+        /** Makes sure new routes get ids above [id] (a restored back stack keeps its ids). */
+        internal fun reserve(id: Long) = synchronized(this) { if (counter < id) counter = id }
+
         /** Parses `#/a/b?x=1`, `/a/b`, or `a/b`. */
         fun parse(href: String): Route {
             var raw = href.trim().removePrefix("#")
@@ -118,8 +121,9 @@ val NAV = listOf(
 )
 
 /**
- * The back stack. [go] pushes (a nav-tab root resets the stack to that tab, like the web sidebar
- * and Android tab bars); [back] pops; [replace] swaps the top (redirects).
+ * The back stack. [go] follows an in-page link and pushes, like web history (Home resets the stack);
+ * [tab] is a sidebar / tab bar / More pick and resets the stack to that tab, like Android tab bars;
+ * [back] pops; [replace] swaps the top (redirects).
  */
 class Navigator(start: Route = Route("/")) {
     val stack = mutableStateListOf(start)
@@ -127,17 +131,27 @@ class Navigator(start: Route = Route("/")) {
 
     fun go(href: String) = go(Route.parse(href))
 
+    /** A link inside a page (e.g. Insights → `#/repertoire`): Back returns to the page it came from. */
     fun go(route: Route) {
         if (current.sameAs(route)) return
-        if (NAV.any { it.path == route.path } || route.path == "/more") {
-            // Home stays at the bottom (keeping its state), so Back from a tab returns home.
-            val home = stack.firstOrNull { it.path == "/" && it.query.isEmpty() } ?: Route("/")
-            stack.clear()
-            stack.add(home)
-            if (route.path != "/") stack.add(route)
-            return
-        }
+        if (route.path == "/" && route.query.isEmpty()) return resetTo(route)
         stack.add(route)
+    }
+
+    /** A navigation tab: a tab root (or More) resets the stack to Home + that tab. */
+    fun tab(href: String) {
+        val route = Route.parse(href)
+        if (current.sameAs(route)) return
+        // A tab root with a query (e.g. `#/puzzles?play=1`) is a sub-page: it pushes, so Back returns.
+        if ((NAV.any { it.path == route.path } && route.query.isEmpty()) || route.path == "/more") resetTo(route) else stack.add(route)
+    }
+
+    private fun resetTo(route: Route) {
+        // Home stays at the bottom (keeping its state), so Back from a tab returns home.
+        val home = stack.firstOrNull { it.path == "/" && it.query.isEmpty() } ?: Route("/")
+        stack.clear()
+        stack.add(home)
+        if (route.path != "/") stack.add(route)
     }
 
     fun replace(href: String) {
@@ -153,9 +167,21 @@ class Navigator(start: Route = Route("/")) {
     }
 
     companion object {
+        /**
+         * Saves each entry as `<id><href>` (e.g. `12#/review/3`). Keeping the ids keeps each screen's
+         * saved state (the shell keys it by [Route.id]) with its own entry after the activity is recreated
+         * or the process is restored, and new routes never reuse an id from before.
+         */
         val Saver: Saver<Navigator, List<String>> = Saver(
-            save = { nav -> nav.stack.map { it.href() } },
-            restore = { hrefs -> Navigator(Route.parse(hrefs.firstOrNull() ?: "#/")).also { n -> hrefs.drop(1).forEach { n.stack.add(Route.parse(it)) } } },
+            save = { nav -> nav.stack.map { "${it.id}${it.href()}" } },
+            restore = { saved ->
+                val routes = saved.map { entry ->
+                    val digits = entry.takeWhile { it.isDigit() }
+                    val r = Route.parse(entry.substring(digits.length))
+                    digits.toLongOrNull()?.let { id -> Route.reserve(id); r.copy(id = id) } ?: r
+                }
+                Navigator(routes.firstOrNull() ?: Route("/")).also { n -> n.stack.addAll(routes.drop(1)) }
+            },
         )
     }
 }

@@ -1,5 +1,6 @@
 package io.github.xheisenbugx.grandmentor.ui.nav
 
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +38,7 @@ class RouterTest {
         nav.go("#/learn/basics")
         nav.go("#/learn/basics/l1")
         assertEquals(4, nav.stack.size)
-        nav.go("#/puzzles")
+        nav.tab("/puzzles")
         assertEquals(listOf("/", "/puzzles"), nav.stack.map { it.path })
         assertTrue(nav.back())
         assertFalse(nav.back())
@@ -46,5 +47,40 @@ class RouterTest {
         nav.go("#/analysis?fen=x")
         nav.replace("#/editor")
         assertEquals("/editor", nav.current.path)
+    }
+
+    @Test fun linksToATabRootPushSoBackReturns() {
+        val nav = Navigator()
+        nav.tab("/insights")
+        nav.go("#/repertoire")
+        assertEquals(listOf("/", "/insights", "/repertoire"), nav.stack.map { it.path })
+        assertTrue(nav.back())
+        assertEquals("/insights", nav.current.path)
+        // Home from a link still resets, and the tab bar still resets to the tab.
+        nav.go("#/library")
+        nav.go("#/")
+        assertEquals(listOf("/"), nav.stack.map { it.path })
+        nav.tab("/more")
+        nav.tab("/library")
+        assertEquals(listOf("/", "/library"), nav.stack.map { it.path })
+        nav.tab("/puzzles?play=1")
+        assertEquals(listOf("/", "/library", "/puzzles"), nav.stack.map { it.path })
+    }
+
+    @Test fun savedBackStackKeepsRouteIds() {
+        val nav = Navigator()
+        nav.go("#/library")
+        nav.go("#/review/12?ply=3")
+        val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+        val saved = with(Navigator.Saver) { scope.save(nav) }!!
+        val restored = Navigator.Saver.restore(saved)!!
+        assertEquals(nav.stack.map { it.id }, restored.stack.map { it.id })
+        assertEquals(nav.stack.map { it.href() }, restored.stack.map { it.href() })
+        assertEquals("3", restored.current.query["ply"])
+        // New routes never reuse a restored id (screen state is keyed by it).
+        restored.go("#/analysis")
+        assertTrue(restored.current.id > nav.stack.maxOf { it.id })
+        // Entries saved without an id (older format) still restore.
+        assertEquals("/learn", Navigator.Saver.restore(listOf("#/", "#/learn"))!!.current.path)
     }
 }
