@@ -32,4 +32,4 @@ shakmaty.workspace = true
 axum.workspace = true
 tower = { workspace = true, features = ["util"] }
 parking_lot.workspace = true
-jni = "0.21"
+jni = "0.22"
