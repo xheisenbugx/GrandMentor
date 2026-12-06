@@ -16,7 +16,7 @@ PRs: [#28](https://github.com/xheisenbugx/GrandMentor/pull/28) scaffold,
 [#37](https://github.com/xheisenbugx/GrandMentor/pull/37) play,
 [#38](https://github.com/xheisenbugx/GrandMentor/pull/38) learn,
 [#39](https://github.com/xheisenbugx/GrandMentor/pull/39) backup merge fix (Rust, web too),
-and the integration PR (cards across features, navigation fixes, landscape layouts, jni 0.22, Baseline Profile).
+and [#40](https://github.com/xheisenbugx/GrandMentor/pull/40) integration (cards across features, navigation fixes, landscape layouts, jni 0.22, Baseline Profile).
 
 | FEATURES.md item | Web route | Android | PR | Not verified |
 |---|---|---|---|---|
@@ -68,11 +68,11 @@ Pages beyond FEATURES.md §2 that the web has, also ported:
 | Repertoire (`#/repertoire`) | `ui/repertoire/` | #34 | "Add it" / "Extend this line" from recent games (UI test only) |
 | My mistakes, weekly puzzle set | `ui/puzzles/MistakesScreen.kt`, `WeeklyScreen.kt` | #32 | — |
 | Classic games (`#/classics`) | `ui/learn/ClassicsScreen.kt`, `ClassicPlayer.kt` | #38 | answering a "pause and think" question, the eval bar |
-| First week (`#/start`, Home card, Settings section) | `ui/learn/StartScreen.kt`, `FirstWeek.kt` | #38, integration | the confetti on a device |
+| First week (`#/start`, Home card, Settings section) | `ui/learn/StartScreen.kt`, `FirstWeek.kt` | #38, #40 | the confetti on a device |
 | Position editor (`#/editor`) | `ui/analysis/EditorScreen.kt` | #36 | — |
 | Backup / restore (Settings → Your data) | `ui/settings/` | #33, #39 | — (export + merge restore checked on the tablet; #39 fixes a merge bug) |
 
-Cross-feature checks (integration PR): every page reachable from the sidebar / bottom bar / More;
+Cross-feature checks (#40): every page reachable from the sidebar / bottom bar / More;
 in-page links and Back; bot game → review → library; review mistake → My mistakes → solved; lesson
 with board moves; backup export → merge restore; Spanish and back; light/dark; rotation on game and
 lesson screens; process death on review, lesson, a deep Library → Review → Analysis stack and a game
