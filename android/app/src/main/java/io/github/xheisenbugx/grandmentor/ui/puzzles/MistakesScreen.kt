@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -430,7 +431,7 @@ private fun EmptyDeck(s: MistakeSummary?) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s1)) {
                 listOf("puzzles.mistakes.emptyStep1", "puzzles.mistakes.emptyStep2", "puzzles.mistakes.emptyStep3").forEachIndexed { i, k ->
                     Row {
-                        Text("${i + 1}.", color = c.textMuted, fontSize = FontSize.md, modifier = Modifier.padding(end = Space.s2))
+                        Text("${i + 1}.", color = c.textMuted, fontSize = FontSize.md, modifier = Modifier.width(24.dp))
                         Text(t(k), color = c.textMuted, fontSize = FontSize.md)
                     }
                 }
