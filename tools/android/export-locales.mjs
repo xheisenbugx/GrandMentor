@@ -26,7 +26,12 @@ function flatten(obj, prefix, into) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === 'string' || isPlural(v)) into[key] = v;
-    else if (v && typeof v === 'object') flatten(v, key, into);
+    else if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
+      // A list of lines (tips, steps): kept whole for I18n.lines(key), and also as
+      // numbered keys (key.0, key.1, ...) for code that reads one line at a time.
+      into[key] = v;
+      flatten(v, key, into);
+    } else if (v && typeof v === 'object') flatten(v, key, into);
     else throw new Error(`${key}: unsupported value ${typeof v}`);
   }
   return into;
