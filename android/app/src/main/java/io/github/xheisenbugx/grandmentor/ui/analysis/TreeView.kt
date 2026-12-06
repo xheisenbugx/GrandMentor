@@ -88,11 +88,16 @@ private fun renderLine(container: MutableList<TreeBlock>, start: TreeNode, depth
     if (flow.isNotEmpty()) container += TreeBlock.Flow(depth, flow)
 }
 
-/** The move tree (web `.move-tree`); the current move is highlighted and brought into view. */
+/**
+ * The move tree (web `.move-tree`); the current move is highlighted and, with [followCurrent],
+ * brought into view. Turn that off when the tree is not in its own scroll box (the narrow page
+ * scrolls as a whole): bringing it into view would scroll the board off screen on every move,
+ * while the web only scrolls the tree's box.
+ */
 @Composable
-fun MoveTreeView(blocks: List<TreeBlock>, currentId: Int, notation: String, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun MoveTreeView(blocks: List<TreeBlock>, currentId: Int, notation: String, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, followCurrent: Boolean = true) {
     val requester = remember { BringIntoViewRequester() }
-    LaunchedEffect(currentId, blocks) { runCatching { requester.bringIntoView() } }
+    LaunchedEffect(currentId, blocks, followCurrent) { if (followCurrent) runCatching { requester.bringIntoView() } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (b in blocks) Block(b, currentId, notation, onSelect, requester)
     }

@@ -369,7 +369,7 @@ private fun AnalysisTab(ctl: AnalysisController, modifier: Modifier, fill: Boole
                 if (blocks.isEmpty()) {
                     MoveTreeEmpty(t("analysis.tree.empty"), t("analysis.tree.emptyHint"))
                 } else {
-                    MoveTreeView(blocks, ctl.cur.id, notation, onSelect = { ctl.select(it) })
+                    MoveTreeView(blocks, ctl.cur.id, notation, onSelect = { ctl.select(it) }, followCurrent = fill)
                 }
             }
             if (moveInput) {
