@@ -649,6 +649,31 @@ fun wideBoardSize(width: Dp, height: Dp, panelW: Dp, evalW: Dp): Dp {
     return minOf(byH, byW).coerceIn(260.dp, 900.dp)
 }
 
+/**
+ * Board and panel side by side: from the sidebar width, or on a landscape phone, where the
+ * stacked layout would put a full-width board far below the fold.
+ */
+fun useWideGame(width: Dp, height: Dp): Boolean =
+    width >= io.github.xheisenbugx.grandmentor.ui.nav.SidebarBreakpoint ||
+        io.github.xheisenbugx.grandmentor.ui.analysis.isWideLayout(width, height)
+
+/** Geometry of the side-by-side game layout. */
+data class WideGameMetrics(val board: Dp, val panelW: Dp, val panelH: Dp, val pad: Dp, val gap: Dp)
+
+/** Web-sized gutters and panel from 760dp; a slimmer panel and gutters on a landscape phone. */
+fun wideGameMetrics(width: Dp, height: Dp, evalW: Dp): WideGameMetrics {
+    if (width >= 760.dp) {
+        val panelW = if (width < 1100.dp) 320.dp else 380.dp
+        val board = wideBoardSize(width, height, panelW, evalW)
+        return WideGameMetrics(board, panelW, maxOf(420.dp, board + 104.dp), 24.dp, 24.dp)
+    }
+    val panelW = 240.dp
+    val pad = 12.dp
+    val gap = 12.dp
+    val board = minOf(height - 120.dp, width - panelW - evalW - 8.dp - pad * 2 - gap).coerceIn(200.dp, 900.dp)
+    return WideGameMetrics(board, panelW, maxOf(300.dp, board + 104.dp), pad, gap)
+}
+
 @Composable
 internal fun rememberMd(text: String): AnnotatedString {
     val codeBg = gm.surface3

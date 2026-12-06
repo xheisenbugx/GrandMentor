@@ -81,7 +81,6 @@ import io.github.xheisenbugx.grandmentor.ui.game.MoveList
 import io.github.xheisenbugx.grandmentor.ui.game.CapturesRow
 import io.github.xheisenbugx.grandmentor.ui.game.captures
 import io.github.xheisenbugx.grandmentor.ui.icons.GmIcons
-import io.github.xheisenbugx.grandmentor.ui.nav.SidebarBreakpoint
 import io.github.xheisenbugx.grandmentor.ui.t
 import io.github.xheisenbugx.grandmentor.ui.theme.FontSize
 import io.github.xheisenbugx.grandmentor.ui.theme.Radius
@@ -132,8 +131,7 @@ fun PlayGameScreen(
 
     FixedPage {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= SidebarBreakpoint
-            if (wide) WideGame(state, profile, actions, maxWidth, maxHeight) else PhoneGame(state, profile, actions, maxWidth)
+            if (useWideGame(maxWidth, maxHeight)) WideGame(state, profile, actions, maxWidth, maxHeight) else PhoneGame(state, profile, actions, maxWidth)
         }
     }
 
@@ -187,13 +185,11 @@ private fun PhoneGame(state: PlayGameState, profile: Profile?, actions: GameActi
 
 @Composable
 private fun WideGame(state: PlayGameState, profile: Profile?, actions: GameActions, width: Dp, height: Dp) {
-    val panelW = if (width < 1100.dp) 320.dp else 380.dp
     val evalW = if (state.opts.evalBar) 26.dp else 0.dp
-    val board = wideBoardSize(width, height, panelW, evalW)
-    val panelH = maxOf(420.dp, board + 88.dp + 16.dp)
+    val (board, panelW, panelH, pad, gap) = wideGameMetrics(width, height, evalW)
     Row(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.s6, vertical = Space.s4),
-        horizontalArrangement = Arrangement.spacedBy(Space.s6, Alignment.CenterHorizontally),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = Space.s4),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.Top,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) { BoardColumn(state, profile, board, compact = false) }

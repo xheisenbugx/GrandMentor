@@ -536,22 +536,27 @@ fun BoardPanelLayout(
     leading: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        val wide = maxWidth >= io.github.xheisenbugx.grandmentor.ui.nav.SidebarBreakpoint
+        // Side by side from the sidebar width, or on a landscape phone (slimmer panel and gutters).
+        val wide = maxWidth >= io.github.xheisenbugx.grandmentor.ui.nav.SidebarBreakpoint ||
+            io.github.xheisenbugx.grandmentor.ui.analysis.isWideLayout(maxWidth, maxHeight)
         if (wide) {
-            Column(Modifier.fillMaxSize().padding(horizontal = Space.s6, vertical = Space.s4)) {
+            val compact = maxWidth < io.github.xheisenbugx.grandmentor.ui.nav.SidebarBreakpoint
+            val gutter = if (compact) Space.s3 else Space.s6
+            val panelW = if (compact) minOf(panelWidth, maxWidth * 0.42f) else panelWidth
+            Column(Modifier.fillMaxSize().padding(horizontal = gutter, vertical = if (compact) Space.s2 else Space.s4)) {
                 top()
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val side = min(
                         (maxHeight - chrome).value,
-                        (maxWidth - panelWidth - Space.s6 - leading).value,
-                    ).coerceIn(240f, boardMax.value).dp
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Space.s6, Alignment.CenterHorizontally)) {
+                        (maxWidth - panelW - gutter - leading).value,
+                    ).coerceIn(if (compact) 200f else 240f, boardMax.value).dp
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter, Alignment.CenterHorizontally)) {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                             above?.invoke(side + leading)
                             board(side)
                             below?.invoke(side + leading)
                         }
-                        panel(Modifier.width(panelWidth).fillMaxHeight(), true)
+                        panel(Modifier.width(panelW).fillMaxHeight(), true)
                     }
                 }
             }

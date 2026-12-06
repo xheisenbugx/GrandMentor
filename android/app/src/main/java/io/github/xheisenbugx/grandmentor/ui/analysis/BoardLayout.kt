@@ -27,8 +27,11 @@ import io.github.xheisenbugx.grandmentor.ui.theme.Space
 /** Board area metrics handed to the slots of [BoardPageLayout]. */
 data class BoardMetrics(val wide: Boolean, val boardSize: Dp)
 
-/** Side-by-side layout from this content width (landscape tablets and phones). */
-fun isWideLayout(width: Dp, height: Dp): Boolean = (width >= 640.dp && width > height) || width >= 1000.dp
+/**
+ * Side-by-side layout from this content width (landscape tablets and phones). A landscape phone
+ * (914dp window) shows the sidebar and a display cutout, which leave the page only ~630dp.
+ */
+fun isWideLayout(width: Dp, height: Dp): Boolean = (width >= 560.dp && width > height) || width >= 1000.dp
 
 /**
  * The web's `.game-layout` for board screens. Wide: board column (bar, eval bar + board, bar) and
