@@ -11,6 +11,7 @@ import io.github.xheisenbugx.grandmentor.core.Strings
 import io.github.xheisenbugx.grandmentor.settings.SettingsStore
 import io.github.xheisenbugx.grandmentor.sound.SoundCatalog
 import io.github.xheisenbugx.grandmentor.sound.SoundPlayer
+import io.github.xheisenbugx.grandmentor.ui.a11y.Speech
 import io.github.xheisenbugx.grandmentor.ui.board.PieceArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,7 @@ class GrandMentorApp : Application() {
         val backend = Backend(this) { language.value.code }.also { it.start() }
         val art = PieceArt(assets)
         val sounds = runCatching { SoundPlayer(this) }.getOrNull()
-        services = AppServices(backend, settings, LocalStore(File(dataDir, "local.json")), Strings(assets), art, sounds)
+        services = AppServices(backend, settings, LocalStore(File(dataDir, "local.json")), Strings(assets), art, sounds, Speech(this))
         // Warm the caches the first screen needs: piece bitmaps at about a phone board's square
         // size, and the selected sounds.
         scope.launch {
