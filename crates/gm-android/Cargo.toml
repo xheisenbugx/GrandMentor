@@ -33,3 +33,10 @@ axum.workspace = true
 tower = { workspace = true, features = ["util"] }
 parking_lot.workspace = true
 jni = "0.21"
+
+# HTTPS for the optional mentor (reqwest + rustls-platform-verifier) needs the Android trust store,
+# which the verifier reaches through the JVM: `Native.initTls(context)` hands it the app Context.
+# Same versions as reqwest's own dependency (see Cargo.lock), so nothing new is compiled.
+[target.'cfg(target_os = "android")'.dependencies]
+rustls-platform-verifier = "0.7"
+jni22 = { package = "jni", version = "0.22" }

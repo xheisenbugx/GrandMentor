@@ -154,7 +154,19 @@ extensions.getByType<ApplicationAndroidComponentsExtension>().onVariants { varia
     variant.sources.assets?.addGeneratedSourceDirectory(webAssets, WebAssetsTask::outputDir)
 }
 
+// The AAR of rustls-platform-verifier must match the crate's Android shim version in Cargo.lock
+// (rustls-platform-verifier-android), or the JNI calls between them break at run time.
+val rustlsVerifierVersion: String = run {
+    val lines = repoRoot.resolve("Cargo.lock").readLines()
+    val at = lines.indexOfFirst { it.trim() == "name = \"rustls-platform-verifier-android\"" }
+    check(at >= 0) { "rustls-platform-verifier-android not found in Cargo.lock" }
+    lines.drop(at + 1).first { it.trimStart().startsWith("version = ") }.substringAfter('"').substringBefore('"')
+}
+
 dependencies {
+    // Not in the version catalog: the version comes from Cargo.lock (above).
+    //noinspection UseTomlInstead
+    implementation("org.rustls:rustls-platform-verifier:$rustlsVerifierVersion")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)

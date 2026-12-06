@@ -177,3 +177,24 @@ pub extern "system" fn Java_io_github_xheisenbugx_grandmentor_core_Native_chess<
     let reply = guarded("{\"error\":\"internal error\"}".to_string(), || crate::chess::position(&request));
     out(&mut env, Some(reply))
 }
+
+/// `initTls(context)`: lets HTTPS from Rust (the mentor's Claude calls) verify certificates with
+/// the Android trust store. `rustls-platform-verifier` reaches it through the JVM and panics on
+/// first use unless it was given the app `Context` first. Call once, before `init`. Returns
+/// `null` on success, else the error text. Written with jni 0.22 (the verifier's own version):
+/// `EnvUnowned::with_env` catches panics, so nothing unwinds into the JVM.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_io_github_xheisenbugx_grandmentor_core_Native_initTls<'caller>(
+    mut env: jni22::EnvUnowned<'caller>,
+    _class: jni22::objects::JClass<'caller>,
+    context: jni22::objects::JObject<'caller>,
+) -> jni22::objects::JString<'caller> {
+    env.with_env(|env| -> jni22::errors::Result<jni22::objects::JString<'caller>> {
+        match rustls_platform_verifier::android::init_with_env(env, context) {
+            Ok(()) => Ok(jni22::objects::JString::null()),
+            Err(e) => env.new_string(format!("TLS set-up failed: {e}")),
+        }
+    })
+    .resolve::<jni22::errors::ThrowRuntimeExAndDefault>()
+}

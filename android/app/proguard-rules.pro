@@ -1,5 +1,7 @@
 # The Rust bridge (libgm_android.so) binds to these by JNI name: keep the class and its natives.
 -keep class io.github.xheisenbugx.grandmentor.core.Native { native <methods>; }
+# rustls-platform-verifier calls its Kotlin certificate verifier from Rust by JNI name.
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
 
 # kotlinx.serialization: keep generated serializers of @Serializable classes.
 -keepattributes *Annotation*, InnerClasses
