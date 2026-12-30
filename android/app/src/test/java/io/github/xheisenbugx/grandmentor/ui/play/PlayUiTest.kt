@@ -1,28 +1,37 @@
 package io.github.xheisenbugx.grandmentor.ui.play
 
 import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xheisenbugx.grandmentor.chess.START_FEN
 import io.github.xheisenbugx.grandmentor.chess.Side
 import io.github.xheisenbugx.grandmentor.core.Bot
 import io.github.xheisenbugx.grandmentor.core.LocalStore
 import io.github.xheisenbugx.grandmentor.ui.LocalI18n
+import io.github.xheisenbugx.grandmentor.ui.nav.AppShell
+import io.github.xheisenbugx.grandmentor.ui.nav.Navigator
 import io.github.xheisenbugx.grandmentor.ui.theme.GrandMentorTheme
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +45,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
@@ -110,6 +118,48 @@ class PlayUiTest {
         assertEquals('b', started!!.userColor)
     }
 
+    @Test fun phoneKeepsBoardAndControlsVisibleAndRestoresTabsOnBack() {
+        val state = PlayGameState(PlayConfig(anna, 'w', "white", HelpOpts(coach = true), Extras(confirmMove = true), "none", START_FEN, null), env(tempStore()))
+        val playing = mutableStateOf(true)
+        val nav = Navigator()
+        show {
+            Box(Modifier.size(384.dp, 740.dp)) {
+                AppShell(nav) { _, _ ->
+                    if (playing.value) PlayGameScreen(state, null, onNewBot = { playing.value = false }, onRematch = {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(i18n.t("play.actions.hintAria")).assertIsDisplayed()
+        compose.onNodeWithContentDescription(i18n.t("ui.evalbar.label")).assertWidthIsEqualTo(384.dp)
+        compose.onNodeWithText(i18n.t("nav.home")).assertDoesNotExist()
+        compose.onNodeWithContentDescription(i18n.t("play.mentorLab.focus")).performClick()
+        compose.onNodeWithContentDescription(i18n.t("play.actions.hintAria")).assertDoesNotExist()
+        compose.onNodeWithContentDescription(i18n.t("ui.evalbar.label")).assertDoesNotExist()
+        compose.onNodeWithContentDescription("e2, white pawn").assertWidthIsEqualTo(48.dp).performClick()
+        compose.onNodeWithContentDescription("e4, empty").performClick()
+        compose.onNodeWithText(i18n.t("play.confirm.confirm")).assertIsDisplayed()
+        compose.onNodeWithText(i18n.t("play.confirm.undo")).assertIsDisplayed().performClick()
+        assertEquals(0, state.plies)
+        compose.onNodeWithContentDescription(i18n.t("play.mentorLab.exit")).performClick()
+        compose.onNodeWithContentDescription(i18n.t("play.actions.hintAria")).assertIsDisplayed()
+        compose.onNodeWithContentDescription(i18n.t("common.back")).performClick()
+        compose.onNodeWithText(i18n.t("nav.home")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w824dp-h384dp-land")
+    fun landscapeUsesTheAvailableHeightForTheBoard() {
+        val state = PlayGameState(PlayConfig(anna, 'w', "white", HelpOpts(), Extras(), "none", START_FEN, null), env(tempStore()))
+        show {
+            Box(Modifier.size(760.dp, 320.dp)) {
+                PlayGameScreen(state, null, onNewBot = {}, onRematch = {})
+            }
+        }
+        compose.onNodeWithContentDescription("e2, white pawn").assertWidthIsEqualTo(40.dp)
+        compose.onNodeWithContentDescription(i18n.t("play.actions.hintAria")).assertIsDisplayed()
+        compose.onNodeWithText("Anna").assertIsDisplayed()
+    }
+
     @Test fun gameScreenFlipsResignsAndOffersTheNextSteps() {
         val store = tempStore()
         val state = PlayGameState(PlayConfig(anna, 'w', "white", HelpOpts(), Extras(), "5+0", START_FEN, null), env(store))
@@ -119,9 +169,10 @@ class PlayUiTest {
         compose.onNodeWithText("Ann").assertIsDisplayed()
         compose.onNodeWithText(i18n.t("play.status.yourMoveWhite")).assertIsDisplayed()
         compose.onNodeWithContentDescription(i18n.t("play.actions.hintAria")).assertIsEnabled()
-        compose.onNodeWithContentDescription(i18n.t("play.actions.drawAria")).assertIsNotEnabled()
         compose.onNodeWithContentDescription(i18n.t("play.actions.flip")).performClick()
         assertEquals(Side.Black, state.orientation)
+        compose.onNodeWithContentDescription(i18n.t("nav.more")).performClick()
+        compose.onNodeWithContentDescription(i18n.t("play.actions.drawAria")).assertIsNotEnabled()
         compose.onNodeWithContentDescription(i18n.t("play.actions.resign")).performClick()
         compose.onNode(hasText(i18n.t("play.resign.confirm")) and hasAnyAncestor(isDialog())).performClick()
         assertEquals("0-1", state.result)

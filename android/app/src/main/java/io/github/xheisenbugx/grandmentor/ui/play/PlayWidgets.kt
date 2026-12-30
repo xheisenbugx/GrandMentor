@@ -462,10 +462,11 @@ fun GamePanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 
 /** `.panel-header` row. */
 @Composable
-fun PanelHeader(icon: String, content: @Composable RowScope.() -> Unit) {
+fun PanelHeader(icon: String, compact: Boolean = false, content: @Composable RowScope.() -> Unit) {
     val c = gm
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Space.s4, vertical = Space.s2),
+        Modifier.fillMaxWidth().heightIn(min = if (compact) 34.dp else 48.dp)
+            .padding(horizontal = if (compact) Space.s3 else Space.s4, vertical = if (compact) Space.s1 else Space.s2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {

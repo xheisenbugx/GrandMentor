@@ -7,19 +7,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,13 +54,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.xheisenbugx.grandmentor.chess.Side
-import io.github.xheisenbugx.grandmentor.ui.FixedPage
 import io.github.xheisenbugx.grandmentor.ui.LocalI18n
 import io.github.xheisenbugx.grandmentor.ui.board.ChessBoard
 import io.github.xheisenbugx.grandmentor.ui.board.Classification
@@ -75,7 +70,6 @@ import io.github.xheisenbugx.grandmentor.ui.components.GmButton
 import io.github.xheisenbugx.grandmentor.ui.components.GmTextField
 import io.github.xheisenbugx.grandmentor.ui.game.ClockFace
 import io.github.xheisenbugx.grandmentor.ui.game.ClockTicker
-import io.github.xheisenbugx.grandmentor.ui.game.EvalBar
 import io.github.xheisenbugx.grandmentor.ui.game.ListedMove
 import io.github.xheisenbugx.grandmentor.ui.game.MoveList
 import io.github.xheisenbugx.grandmentor.ui.game.CapturesRow
@@ -92,7 +86,7 @@ import kotlinx.coroutines.launch
  * The game screen of Play vs Bots (web play.js `buildGame` DOM): player bars with captures,
  * clocks, the bot's thinking dots and chat bubble, the board with the eval bar, and the panel
  * (status, coach, moves, navigation, confirm bar, typed moves, actions, after-game buttons).
- * Phones stack the panel under a full-width board; tablets put it beside the board.
+ * Portrait phones give the board the full width. In landscape the panel sits beside it.
  */
 @Composable
 fun PlayGameScreen(
@@ -103,7 +97,13 @@ fun PlayGameScreen(
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(state, lifecycle) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) state.persist() }
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_START) state.setForeground(true)
+            if (e == Lifecycle.Event.ON_STOP) {
+                state.setForeground(false)
+                state.persist()
+            }
+        }
         lifecycle.addObserver(obs)
         onDispose {
             lifecycle.removeObserver(obs)
@@ -129,11 +129,54 @@ fun PlayGameScreen(
         onRematch = { onRematch(state.rematchConfig()) },
     )
 
-    FixedPage {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (useWideGame(maxWidth, maxHeight)) WideGame(state, profile, actions, maxWidth, maxHeight) else PhoneGame(state, profile, actions, maxWidth)
-        }
-    }
+    val ply = state.currentPly
+    val fen = state.fenAt(ply)
+    val caps = remember(fen) { captures(fen) }
+    GamePage(
+        orientation = state.orientation,
+        score = state.evalScore,
+        mateWinner = state.evalMateWinner,
+        showEval = state.opts.evalBar,
+        detailsKey = state.coach?.seq to state.currentPly,
+        onBack = actions.onNewBot,
+        allowFocus = state.result == null && state.botError == null && state.isLive,
+        confirming = state.pending != null,
+        player = { side, compact, focus -> SideBar(state, profile, side, caps, compact, focus) },
+        board = { boardSize, focus ->
+            val prefs = LocalBoardPrefs.current
+            val canMove = state.canMove
+            ChessBoard(
+                fen = fen,
+                modifier = Modifier.size(boardSize).shadow(4.dp, RoundedCornerShape(Radius.xs)).clip(RoundedCornerShape(Radius.xs)),
+                orientation = state.orientation,
+                legalMoves = if (canMove) state.game.legal else emptyList(),
+                onMove = { state.onUserMove(it) },
+                lastMove = state.lastMoveAt(ply),
+                inCheck = state.checkAt(ply),
+                arrows = if (focus) emptyList() else state.arrows,
+                highlights = if (focus) emptyList() else state.highlights,
+                badges = if (focus) emptyList() else state.badges,
+                premoveSide = state.premoveSide,
+                premove = state.premove,
+                onPremove = { state.premove = it },
+                blindfold = state.blindfoldOn,
+                prefs = if (state.extras.blindfold) prefs.copy(showCoords = true) else prefs,
+            )
+        },
+        details = {
+            if (state.showEntry && state.result == null && state.pending == null) MoveEntry(state)
+            GamePanel(Modifier.fillMaxWidth()) { GameDetails(state, phone = true) }
+            if (state.result != null) AfterButtons(state, actions)
+        },
+        history = {
+            if (state.pending == null) PhoneMoves(state.listedMoves(), state.currentPly, state::goto, state.startFen, "play")
+        },
+        controls = { if (state.result == null) Controls(state, actions, phone = true) },
+        widePanel = {
+            GamePanel(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp)) { PanelContent(state) }
+            Controls(state, actions, phone = false)
+        },
+    )
 
     if (confirmResign) {
         ConfirmDialog(
@@ -167,89 +210,26 @@ fun PlayGameScreen(
 
 private class GameActions(val onResign: () -> Unit, val onNew: () -> Unit, val onNewBot: () -> Unit, val onRematch: () -> Unit)
 
-@Composable
-private fun PhoneGame(state: PlayGameState, profile: Profile?, actions: GameActions, width: Dp) {
-    val evalW = if (state.opts.evalBar) 26.dp + 8.dp else 0.dp
-    val board = width - 24.dp - evalW
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.s3, vertical = Space.s2),
-        verticalArrangement = Arrangement.spacedBy(Space.s2),
-    ) {
-        BoardColumn(state, profile, board, compact = true)
-        Spacer(Modifier.height(4.dp))
-        GamePanel(Modifier.fillMaxWidth()) { PanelContent(state, strip = true) }
-        Controls(state, actions, columns = if (width < 560.dp) 3 else 6)
-        Spacer(Modifier.height(Space.s4))
-    }
-}
+// The opening fits beside the player unless a clock or a special mode needs the header.
+private val PlayGameState.inlineOpening: Boolean
+    get() = clock == null && !extras.blindfold && !opts.none
 
 @Composable
-private fun WideGame(state: PlayGameState, profile: Profile?, actions: GameActions, width: Dp, height: Dp) {
-    val evalW = if (state.opts.evalBar) 26.dp else 0.dp
-    val (board, panelW, panelH, pad, gap) = wideGameMetrics(width, height, evalW)
-    Row(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = Space.s4),
-        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) { BoardColumn(state, profile, board, compact = false) }
-        Column(Modifier.width(panelW).height(panelH), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-            GamePanel(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp)) { PanelContent(state, strip = false) }
-            Controls(state, actions, columns = 3)
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.BoardColumn(state: PlayGameState, profile: Profile?, boardSize: Dp, compact: Boolean) {
-    val top = state.orientation.other
-    val bottom = state.orientation
-    val ply = state.currentPly
-    val fen = state.fenAt(ply)
-    val caps = remember(fen) { captures(fen) }
-    val totalW = boardSize + if (state.opts.evalBar) 26.dp + 8.dp else 0.dp
-    Box(Modifier.width(totalW)) { SideBar(state, profile, top, caps, compact) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.opts.evalBar) {
-            EvalBar(state.evalScore, Modifier.width(26.dp).height(boardSize), orientation = state.orientation, mateWinner = state.evalMateWinner)
-        }
-        val prefs = LocalBoardPrefs.current
-        val canMove = state.canMove
-        ChessBoard(
-            fen = fen,
-            modifier = Modifier.size(boardSize).shadow(4.dp, RoundedCornerShape(Radius.xs)).clip(RoundedCornerShape(Radius.xs)),
-            orientation = state.orientation,
-            legalMoves = if (canMove) state.game.legal else emptyList(),
-            onMove = { state.onUserMove(it) },
-            lastMove = state.lastMoveAt(ply),
-            inCheck = state.checkAt(ply),
-            arrows = state.arrows,
-            highlights = state.highlights,
-            badges = state.badges,
-            premoveSide = state.premoveSide,
-            premove = state.premove,
-            onPremove = { state.premove = it },
-            blindfold = state.blindfoldOn,
-            prefs = if (state.extras.blindfold) prefs.copy(showCoords = true) else prefs,
-        )
-    }
-    Box(Modifier.width(totalW)) { SideBar(state, profile, bottom, caps, compact) }
-}
-
-@Composable
-private fun SideBar(state: PlayGameState, profile: Profile?, side: Side, caps: Map<Side, io.github.xheisenbugx.grandmentor.ui.game.Captures>, compact: Boolean) {
+private fun SideBar(state: PlayGameState, profile: Profile?, side: Side, caps: Map<Side, io.github.xheisenbugx.grandmentor.ui.game.Captures>, compact: Boolean, focus: Boolean) {
     val c = gm
     val isBot = side == state.botSide
     val bot = state.bot
     val name = if (isBot) bot.name else profile?.name?.takeIf { it.isNotBlank() } ?: t("play.you")
     val rating = if (isBot) "(${if (bot.id == ADAPTIVE_ID) "~" else ""}${bot.elo})" else null
-    val chat = if (isBot) state.botChat else null
+    val chat = if (isBot && !focus && state.training?.double == null) state.botChat else null
+    val showOpening = !focus && compact && !isBot && state.inlineOpening
     Row(
-        Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
+        Modifier.fillMaxWidth().height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s3),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) Space.s2 else Space.s3),
     ) {
-        if (isBot) BotAvatar(bot, 36.dp) else UserAvatar(profile?.avatar, 36.dp)
+        val avatar = if (compact) 32.dp else 36.dp
+        if (isBot) BotAvatar(bot, avatar) else UserAvatar(profile?.avatar, avatar)
         Column(Modifier.weight(1f, fill = chat == null)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -259,7 +239,14 @@ private fun SideBar(state: PlayGameState, profile: Profile?, side: Side, caps: M
                     ThinkingDots(modifier = Modifier.semantics { contentDescription = aria })
                 }
             }
-            CapturesRow(caps.getValue(side))
+            val taken = caps.getValue(side)
+            if (taken.groups.isNotEmpty() || taken.lead > 0) CapturesRow(taken)
+        }
+        if (showOpening) {
+            Row(Modifier.weight(1.6f), horizontalArrangement = Arrangement.spacedBy(Space.s1, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                Icon(GmIcons.icon("openings"), null, tint = c.primaryText, modifier = Modifier.size(16.dp))
+                Text(state.openingTitle(), color = c.textMuted, fontSize = FontSize.xs, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (chat != null) {
             val shape = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg, bottomEnd = Radius.lg, bottomStart = 4.dp)
@@ -286,12 +273,16 @@ private fun SideBar(state: PlayGameState, profile: Profile?, side: Side, caps: M
 }
 
 @Composable
-private fun ColumnScope.PanelContent(state: PlayGameState, strip: Boolean) {
+private fun GameDetails(state: PlayGameState, phone: Boolean) {
     val c = gm
     val i18n = LocalI18n.current
+    if (state.career && state.result == null) {
+        Text(state.careerLabel, color = c.primaryText, fontSize = FontSize.sm, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = Space.s3, vertical = Space.s2))
+    }
     // Header: opening + mode badges.
-    PanelHeader("openings") {
-        Text(state.openingTitle(), fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    if (!phone || !state.inlineOpening) PanelHeader("openings", compact = phone) {
+        Text(state.openingTitle(), fontSize = if (phone) FontSize.sm else FontSize.md, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
             if (state.opts.coach) GmBadge("🎓 " + t("play.game.coachBadge"), colors = Badges.primary())
             if (state.tc.id != "none") GmBadge(tcLabel(i18n, state.tc), icon = GmIcons.icon("clock"))
@@ -318,18 +309,24 @@ private fun ColumnScope.PanelContent(state: PlayGameState, strip: Boolean) {
         }
         HorizontalDivider(color = c.divider, thickness = 1.dp)
     }
-    StatusLine(state)
-    state.coach?.let { CoachBox(it) }
-    val moves = state.game.history.mapIndexed { i, m -> ListedMove(m.san, state.listedClassification(i + 1)) }
+    StatusLine(state, phone)
+    state.coach?.let { CoachBox(it, phone, state::readTip) }
+}
+
+private fun PlayGameState.listedMoves() = game.history.mapIndexed { i, m -> ListedMove(m.san, listedClassification(i + 1)) }
+
+@Composable
+private fun ColumnScope.PanelContent(state: PlayGameState) {
+    GameDetails(state, phone = false)
+    val moves = state.listedMoves()
     val start = state.startFen.split(' ')
     MoveList(
         moves,
         current = state.currentPly,
         onSelect = { state.goto(it) },
-        modifier = if (strip) Modifier.fillMaxWidth().padding(horizontal = Space.s2, vertical = Space.s1) else Modifier.fillMaxWidth().weight(1f).padding(top = Space.s2),
+        modifier = Modifier.fillMaxWidth().weight(1f).padding(top = Space.s2),
         startColorBlack = start.getOrNull(1) == "b",
         startMoveNumber = start.getOrNull(5)?.toIntOrNull() ?: 1,
-        strip = strip,
     )
     NavToolbar(
         state.currentPly,
@@ -347,7 +344,7 @@ private fun ColumnScope.PanelContent(state: PlayGameState, strip: Boolean) {
 }
 
 @Composable
-private fun StatusLine(state: PlayGameState) {
+private fun StatusLine(state: PlayGameState, phone: Boolean) {
     val c = gm
     val bot = state.bot
     val result = state.result
@@ -363,10 +360,10 @@ private fun StatusLine(state: PlayGameState) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
+            .heightIn(min = if (phone) 32.dp else 40.dp)
             .background(bg)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-            .padding(horizontal = Space.s4, vertical = Space.s2),
+            .padding(horizontal = if (phone) Space.s3 else Space.s4, vertical = if (phone) Space.s1 else Space.s2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
@@ -426,22 +423,22 @@ private fun StatusLine(state: PlayGameState) {
 }
 
 @Composable
-private fun CoachBox(msg: CoachMsg) {
+private fun CoachBox(msg: CoachMsg, phone: Boolean, readTip: () -> Unit) {
     val c = gm
-    Row(Modifier.fillMaxWidth().padding(start = Space.s3, end = Space.s3, top = Space.s3), horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(botAvatarBrush(c, "coach")), contentAlignment = Alignment.Center) {
-            Text("🎓", fontSize = 17.sp)
+    val padding = if (phone) Modifier.padding(horizontal = Space.s2, vertical = Space.s1) else Modifier.padding(start = Space.s3, end = Space.s3, top = Space.s3)
+    Row(Modifier.fillMaxWidth().then(padding), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+        IconButton(onClick = readTip) {
+            Icon(GmIcons.icon("volume"), t("play.mentorLab.listen"), tint = c.primaryText)
         }
         val shape = RoundedCornerShape(topStart = 4.dp, topEnd = Radius.lg, bottomEnd = Radius.lg, bottomStart = Radius.lg)
         Column(
             Modifier
                 .weight(1f)
-                .heightIn(max = 132.dp)
                 .clip(shape)
                 .background(c.surface2)
-                .verticalScroll(rememberScrollState())
+                .then(if (phone) Modifier else Modifier.heightIn(max = 132.dp).verticalScroll(rememberScrollState()))
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-                .padding(horizontal = Space.s4, vertical = Space.s3),
+                .padding(horizontal = if (phone) Space.s2 else Space.s4, vertical = if (phone) Space.s1 else Space.s3),
         ) {
             Classification.of(msg.cls)?.let { meta ->
                 val col = meta.color(c.isDark)
@@ -452,13 +449,13 @@ private fun CoachBox(msg: CoachMsg) {
                     Text(t("ui.cls.${meta.key}.label"), fontSize = FontSize.sm, fontWeight = FontWeight.Bold, color = col)
                 }
             }
-            Text(rememberMd(msg.text), fontSize = FontSize.sm, color = c.text, lineHeight = 20.sp)
+            Text(rememberMd(msg.text), fontSize = FontSize.sm, color = c.text, lineHeight = if (phone) 18.sp else 20.sp)
         }
     }
 }
 
 @Composable
-private fun Controls(state: PlayGameState, actions: GameActions, columns: Int) {
+private fun Controls(state: PlayGameState, actions: GameActions, phone: Boolean) {
     val c = gm
     val result = state.result
     // Move confirmation bar.
@@ -483,43 +480,31 @@ private fun Controls(state: PlayGameState, actions: GameActions, columns: Int) {
             GmButton(t("play.confirm.undo"), { state.undoPending() }, kind = ButtonKind.Secondary, size = ButtonSize.Small, icon = GmIcons.icon("undo"))
             GmButton(t("play.confirm.confirm"), { state.confirmPending() }, kind = ButtonKind.Primary, size = ButtonSize.Small, icon = GmIcons.icon("check"))
         }
+        if (phone) return
     }
-    if (state.showEntry && result == null) MoveEntry(state)
+    if (!phone && state.showEntry && result == null) MoveEntry(state)
     if (result != null) {
         AfterButtons(state, actions)
     } else {
-        val list = buildList {
-            if (state.opts.hints) add("hint")
-            if (state.opts.takebacks) add("takeback")
-            add("flip")
-            add("draw")
-            add("resign")
-            add("new")
+        val main = buildList {
+            if (state.opts.hints) add(GameAction(
+                "hint", t("play.actions.hint"), state::onHint,
+                enabled = state.hintEnabled, tint = c.gold,
+                outline = if (state.hintStage2) mix(c.gold, 0.6f, Color.Transparent) else null,
+                loading = state.hint.loading, description = t("play.actions.hintAria"),
+            ))
+            if (state.opts.takebacks) add(GameAction("undo", t("play.actions.takeback"), state::onTakeback, enabled = state.pending == null && state.canTakeback))
+            add(GameAction("flip", t("play.actions.flip"), state::flip))
         }
-        val compact = false
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-            for (row in list.chunked(columns)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-                    for (id in row) {
-                        val m = Modifier.weight(1f)
-                        when (id) {
-                            "hint" -> ActionButton(
-                                "hint", t("play.actions.hint"), { state.onHint() }, m,
-                                enabled = state.hintEnabled, iconTint = c.gold,
-                                outline = if (state.hintStage2) mix(c.gold, 0.6f, Color.Transparent) else null,
-                                loading = state.hint.loading, description = t("play.actions.hintAria"), compact = compact,
-                            )
-                            "takeback" -> ActionButton("undo", t("play.actions.takeback"), { state.onTakeback() }, m, enabled = state.pending == null && state.canTakeback, compact = compact)
-                            "flip" -> ActionButton("flip", t("play.actions.flip"), { state.flip() }, m, compact = compact)
-                            "draw" -> ActionButton("handshake", t("play.actions.draw"), { state.offerDraw() }, m, enabled = state.canOfferDraw, loading = state.drawLoading, description = t("play.actions.drawAria"), compact = compact)
-                            "resign" -> ActionButton("flag", t("play.actions.resign"), actions.onResign, m, compact = compact)
-                            "new" -> ActionButton("plus", t("play.actions.newGame"), actions.onNew, m, description = t("play.actions.newGameAria"), compact = compact)
-                        }
-                    }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
+        val speech = if (state.opts.coach) listOf(GameAction(
+            if (state.voice) "volume-off" else "volume",
+            t(if (state.voice) "play.mentorLab.mute" else "play.mentorLab.voice"), state::toggleVoice,
+        )) else emptyList()
+        GameButtons(phone, main, speech + listOf(
+            GameAction("handshake", t("play.actions.draw"), state::offerDraw, enabled = state.canOfferDraw, loading = state.drawLoading, description = t("play.actions.drawAria")),
+            GameAction("flag", t("play.actions.resign"), actions.onResign),
+            GameAction("plus", t("play.actions.newGame"), actions.onNew, description = t("play.actions.newGameAria")),
+        ))
     }
 }
 
@@ -626,8 +611,8 @@ private fun AfterButtons(state: PlayGameState, actions: GameActions) {
             enabled = !loading,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-            GmButton(t("play.after.rematch"), actions.onRematch, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = GmIcons.icon("refresh"), block = true)
-            GmButton(t("play.after.newBot"), actions.onNewBot, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = GmIcons.icon("robot"), block = true)
+            if (!state.career) GmButton(t("play.after.rematch"), actions.onRematch, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = GmIcons.icon("refresh"), block = true)
+            GmButton(t(if (state.career) "play.mentorLab.career" else "play.after.newBot"), actions.onNewBot, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = GmIcons.icon("robot"), block = true)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
             GmButton(t("play.after.analyze"), { state.openAnalysis() }, Modifier.weight(1f), kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("analysis"), block = true)
@@ -648,8 +633,8 @@ private fun GameOverDialog(state: PlayGameState, profile: Profile?, actions: Gam
         t("play.gameOver.title"),
         onDismiss = close,
         actions = {
-            GmButton(t("play.after.newBot"), { close(); actions.onNewBot() }, kind = ButtonKind.Ghost, icon = GmIcons.icon("robot"))
-            GmButton(t("play.after.rematch"), { close(); actions.onRematch() }, kind = ButtonKind.Secondary, icon = GmIcons.icon("refresh"))
+            GmButton(t(if (state.career) "play.mentorLab.career" else "play.after.newBot"), { close(); actions.onNewBot() }, kind = ButtonKind.Ghost, icon = GmIcons.icon("robot"))
+            if (!state.career) GmButton(t("play.after.rematch"), { close(); actions.onRematch() }, kind = ButtonKind.Secondary, icon = GmIcons.icon("refresh"))
             if (state.playedPlies >= 2) {
                 GmButton(t("play.after.review"), { scope.launch { if (state.goReview()) close() } }, kind = ButtonKind.Primary, icon = GmIcons.icon("sparkles"))
             }
@@ -665,6 +650,7 @@ private fun GameOverDialog(state: PlayGameState, profile: Profile?, actions: Gam
                 }
                 Spacer(Modifier.height(Space.s2))
                 Text(state.resultHeadline(), fontSize = FontSize.x2l, fontWeight = FontWeight.Black, color = if (o == "win") c.primaryText else c.text, textAlign = TextAlign.Center)
+                state.careerUpdate?.let { Text(it, color = c.primaryText, fontWeight = FontWeight.Bold) }
                 Text(terminationText(i18n, state.termination), fontSize = FontSize.md, color = c.textMuted, textAlign = TextAlign.Center)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s5)) {

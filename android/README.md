@@ -4,6 +4,31 @@ A native Android app (Kotlin, Jetpack Compose, Material 3) with the same feature
 fully offline. It does not talk to a `grandmentor` server: the whole Rust backend (engine, bots,
 review, content, SQLite store, optional mentor) runs inside the app as `libgm_android.so`.
 
+## Playing and training on a phone
+
+Tap the eye beside your player row for a full-width board with just the players and clocks.
+Tap it again or use Android Back to restore the controls. This works against bots and in
+pass-and-play games. Move confirmation stays available in focus mode.
+
+Open **Play → Training & career** to choose a session.
+
+- **My plan** turns mistakes from reviewed games into positions you can play against Sparky.
+  Find the best reply, play out the position, then try the suggested drill or your weekly puzzles.
+  Until a pattern emerges, start by defending f7.
+- **My double** learns from your recent standard bot games. Play the opposite color and
+  try to exploit a habit you recognize. It needs at least one saved game with your moves.
+- **Career** tracks three-round cups and your record against each rival. Round two asks
+  you to apply a lesson from your plan. Four points earn a trophy and advance you by one
+  division until you reach the third division.
+
+In coached games, tap the speaker on a tip to hear it once or enable **Voice coach** for
+automatic narration. Speech uses the Android voice for your language. You can mute it
+from **More** during a game.
+
+In a game review, choose **Find better moves** to try your mistakes before reading the
+coach's explanation. Hints mark the piece to consider. Revealing the solution lets
+you move on without earning a point.
+
 ## How it fits together
 
 ```

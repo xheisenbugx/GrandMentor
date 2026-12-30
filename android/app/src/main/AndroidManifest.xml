@@ -5,6 +5,12 @@
          questions go to api.anthropic.com over HTTPS. Everything else stays on the device. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".GrandMentorApp"
         android:allowBackup="true"

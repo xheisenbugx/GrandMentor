@@ -1,5 +1,6 @@
 package io.github.xheisenbugx.grandmentor.ui.analysis
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -98,21 +99,22 @@ import io.github.xheisenbugx.grandmentor.ui.game.formatScore
 import io.github.xheisenbugx.grandmentor.ui.icons.GmIcons
 import io.github.xheisenbugx.grandmentor.ui.nav.LocalNavigator
 import io.github.xheisenbugx.grandmentor.ui.nav.Match
+import io.github.xheisenbugx.grandmentor.ui.play.GamePage
 import io.github.xheisenbugx.grandmentor.ui.t
 import io.github.xheisenbugx.grandmentor.ui.theme.BoardColors
 import io.github.xheisenbugx.grandmentor.ui.theme.FontSize
 import io.github.xheisenbugx.grandmentor.ui.theme.Radius
 import io.github.xheisenbugx.grandmentor.ui.theme.Space
 import io.github.xheisenbugx.grandmentor.ui.theme.gm
+import java.util.Locale
+import kotlin.math.exp
+import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.Locale
-import kotlin.math.exp
-import kotlin.math.min
 
 private sealed interface ReviewLoad {
     data object Game : ReviewLoad
@@ -385,6 +387,7 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
         ).also { it.start(startPly) }
     }
     DisposableEffect(s) { onDispose { s.dispose() } }
+    BackHandler(enabled = s.inQuiz) { s.exitQuiz() }
     val mentor = remember { MentorState(i18n.t("review.mentor.greeting")) }
     val suggestions = remember(i18n) { i18n.list("review.mentor.suggestions") }
 
@@ -406,28 +409,63 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
     val classes = remember(review) { review.moves.map { it.classification } }
     val sans = remember(review) { review.moves.map { it.san } }
 
+    val board: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
+            ChessBoard(
+                fen = s.boardFen,
+                modifier = Modifier.fillMaxSize(),
+                orientation = s.orientation,
+                legalMoves = legal,
+                onMove = if (s.movable == Movable.None) null else { mv -> s.onBoardMove(mv) },
+                lastMove = s.lastMove,
+                inCheck = inCheck,
+                arrows = s.arrows,
+                highlights = s.highlights,
+                badges = s.badges,
+                animate = s.animate,
+                sounds = settings.sounds,
+            )
+            s.lineSans?.let { LineBanner(s, it, notation) }
+        }
+    }
+    val question = s.retry
+    if (s.inQuiz && question != null) {
+        GamePage(
+            orientation = s.orientation, score = null, mateWinner = null, showEval = false,
+            detailsKey = question.text, onBack = { s.exitQuiz() }, allowFocus = false,
+            player = { side, _, _ -> ReviewPlayerBar(s, side, myAvatar, botAvatar) },
+            board = { size, _ -> board(Modifier.size(size)) },
+            details = { RetryCard(s, question) },
+            history = {},
+            controls = { QuizActions(s, question) },
+            widePanel = {
+                GmButton(t("review.retry.backToGame"), { s.exitQuiz() }, icon = GmIcons.icon("undo"))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { RetryCard(s, question) }
+                QuizActions(s, question)
+            },
+        )
+        return
+    }
+
+    // Leave room for both player rows when the report offers two review modes.
+    val scrollTools = s.tab == "review" && s.mode == ReviewMode.Report && s.questions.isNotEmpty()
+    val tools: @Composable () -> Unit = {
+        NavToolbar {
+            ToolButton("first", t("review.nav.first")) { s.goTo(0) }
+            ToolButton("chevron-left", t("review.nav.prev"), enabled = s.canStepBack) { s.stepBack() }
+            ToolButton("chevron-right", t("review.nav.next"), enabled = s.canStepForward) { s.stepForward() }
+            ToolButton("last", t("review.nav.last")) { s.goTo(s.n) }
+            ToolButton("flip", t("review.nav.flip")) { s.flip() }
+            ToolButton("analysis", t("review.nav.analyse")) { nav.go(s.analyseHref()) }
+            ToolButton("robot", t("review.nav.playFromHere")) { nav.go(s.playHref()) }
+        }
+    }
     BoardPageLayout(
         showEval = settings.showEvalBar,
         evalBar = { m, horizontal -> EvalBar(s.evalScore, m, orientation = s.orientation, mateWinner = s.mateWinner(), horizontal = horizontal) },
         top = { ReviewPlayerBar(s, s.orientation.other, myAvatar, botAvatar) },
         board = { m, _ ->
-            Box(m) {
-                ChessBoard(
-                    fen = s.boardFen,
-                    modifier = Modifier.fillMaxSize(),
-                    orientation = s.orientation,
-                    legalMoves = legal,
-                    onMove = if (s.movable == Movable.None) null else { mv -> s.onBoardMove(mv) },
-                    lastMove = s.lastMove,
-                    inCheck = inCheck,
-                    arrows = s.arrows,
-                    highlights = s.highlights,
-                    badges = s.badges,
-                    animate = s.animate,
-                    sounds = settings.sounds,
-                )
-                s.lineSans?.let { LineBanner(s, it, notation) }
-            }
+            board(m)
         },
         bottom = { ReviewPlayerBar(s, s.orientation, myAvatar, botAvatar) },
         panel = { m ->
@@ -453,6 +491,7 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
                     LaunchedEffect(s.cardVersion, s.mode) { scroll.scrollTo(0) }
                     Column((if (m.wide) Modifier.weight(1f).verticalScroll(scroll) else Modifier).fillMaxWidth().padding(Space.s3)) {
                         if (s.mode == ReviewMode.Report) {
+                            if (!m.wide && scrollTools) tools()
                             ReportView(s)
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
@@ -486,15 +525,7 @@ private fun ReviewView(gameId: Long, record: GameRecord, review: GameReview, sta
             Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                 // On phones the Prev / Next footer stays on screen under the scrolling page.
                 if (!m.wide && s.tab == "review") Panel(Modifier.fillMaxWidth()) { ReviewFooter(s, hairline = false) }
-                NavToolbar {
-                    ToolButton("first", t("review.nav.first")) { s.goTo(0) }
-                    ToolButton("chevron-left", t("review.nav.prev"), enabled = s.canStepBack) { s.stepBack() }
-                    ToolButton("chevron-right", t("review.nav.next"), enabled = s.canStepForward) { s.stepForward() }
-                    ToolButton("last", t("review.nav.last")) { s.goTo(s.n) }
-                    ToolButton("flip", t("review.nav.flip")) { s.flip() }
-                    ToolButton("analysis", t("review.nav.analyse")) { nav.go(s.analyseHref()) }
-                    ToolButton("robot", t("review.nav.playFromHere")) { nav.go(s.playHref()) }
-                }
+                if (m.wide || !scrollTools) tools()
             }
         },
         panelWidth = 420.dp,
@@ -583,7 +614,10 @@ private fun ReportView(s: ReviewSession) {
     val g = s.game
     val notation = LocalBoardPrefs.current.notation
     Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+        var reveal by remember(s) { mutableStateOf(false) }
+        if (!reveal && s.questions.isNotEmpty() && s.solvedCount == null) {
+            GmButton(t("play.mentorLab.reveal"), { reveal = true }, icon = GmIcons.icon("eye"), block = true)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
             CoachAvatar(size = 44.dp)
             val ua = if (g.userColor == "black") rv.black.accuracy else rv.white.accuracy
             Bubble(Modifier.weight(1f)) {
@@ -849,6 +883,19 @@ private fun TryTip() {
 }
 
 @Composable
+private fun QuizActions(s: ReviewSession, r: RetryState) {
+    if (r.solved) {
+        GmButton(t(if (s.question + 1 < s.questions.size) "review.retry.continue" else "play.mentorLab.finish"),
+            s::nextQuestion, kind = ButtonKind.Primary, icon = GmIcons.icon("chevron-right"), block = true)
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+            GmButton(t("review.retry.hint"), s::retryHint, icon = GmIcons.icon("hint"), enabled = !r.busy)
+            GmButton(t("review.retry.showAnswer"), s::retryAnswer, Modifier.weight(1f), enabled = !r.busy, block = true)
+        }
+    }
+}
+
+@Composable
 private fun RetryCard(s: ReviewSession, r: RetryState) {
     val c = gm
     val (bg, accent, iconTint) = when (r.kind) {
@@ -863,14 +910,23 @@ private fun RetryCard(s: ReviewSession, r: RetryState) {
                 null, tint = iconTint, modifier = Modifier.size(20.dp),
             )
             Text(
-                t(when (r.kind) { RetryKind.Success -> "review.retry.titleSuccess"; RetryKind.Error -> "review.retry.titleError"; else -> "review.retry.titleTurn" }),
+                t(when {
+                    r.kind == RetryKind.Success -> "review.retry.titleSuccess"
+                    r.kind == RetryKind.Error -> "review.retry.titleError"
+                    r.solved -> "puzzles.solver.bar.solution"
+                    else -> "review.retry.titleTurn"
+                }),
                 fontWeight = FontWeight.Bold, color = c.text,
             )
             if (r.busy) Spinner(size = 14.dp)
         }
         MdText(r.text, color = c.textMuted)
-        Actions {
-            if (!r.solved) {
+        if (s.inQuiz && r.solved) {
+            val original = phrase(LocalI18n.current, r.move.classification, "**${escapeMd(r.move.san)}**", "played")
+            MdText("$original. ${r.move.explanation}".trim(), color = c.text)
+        }
+        if (!s.inQuiz) Actions {
+            if (!r.solved && !r.busy) {
                 GmButton(t("review.retry.hint"), { s.retryHint() }, kind = ButtonKind.Secondary, size = ButtonSize.Small, icon = GmIcons.icon("hint"))
                 GmButton(t("review.retry.showAnswer"), { s.retryAnswer() }, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = GmIcons.icon("eye"))
             }
@@ -1082,7 +1138,18 @@ private fun ReviewFooter(s: ReviewSession, hairline: Boolean = true) {
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         if (s.mode == ReviewMode.Report) {
-            GmButton(t("review.footer.start"), { s.startWalk() }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, size = ButtonSize.Large, icon = GmIcons.icon("play"), block = true)
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                if (s.questions.isNotEmpty()) {
+                    s.solvedCount?.let {
+                        Text(t("play.mentorLab.progress", "done" to it, "total" to s.questions.size), color = gm.primaryText)
+                    }
+                    GmButton(t("play.mentorLab.quiz"), s::nextQuestion, kind = ButtonKind.Primary,
+                        icon = GmIcons.icon("target"), block = true)
+                }
+                GmButton(t("review.footer.start"), { s.startWalk() }, Modifier.fillMaxWidth(),
+                    kind = if (s.questions.isEmpty()) ButtonKind.Primary else ButtonKind.Secondary,
+                    size = if (s.questions.isEmpty()) ButtonSize.Large else ButtonSize.Medium, icon = GmIcons.icon("play"), block = true)
+            }
         } else {
             if (s.explore != null) {
                 GmButton(null, { s.exitExplore() }, kind = ButtonKind.Ghost, icon = GmIcons.icon("undo"), contentDescription = t("review.footer.backToGame"))

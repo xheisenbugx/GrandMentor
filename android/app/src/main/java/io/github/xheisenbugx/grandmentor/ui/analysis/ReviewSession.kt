@@ -438,6 +438,45 @@ class ReviewSession(
 
     // ---- retry -----------------------------------------------------------------------------
 
+    val questions = moves.indices.filter { i ->
+        val m = moves[i]
+        canRetry(m) && m.fenBefore.isNotBlank() &&
+            (game.userColor !in listOf("white", "black") || m.color == game.userColor)
+    }.map { it + 1 }
+    var question by mutableIntStateOf(-1)
+        private set
+    val inQuiz get() = question >= 0
+    var solvedCount by mutableStateOf<Int?>(null)
+        private set
+
+    fun nextQuestion() {
+        if (inQuiz && retry?.solved != true) return
+        if (inQuiz && retry?.kind == RetryKind.Success) solvedCount = (solvedCount ?: 0) + 1
+        val next = question + 1
+        if (next >= questions.size) {
+            exitQuiz(completed = true)
+            return
+        }
+        if (!inQuiz) solvedCount = 0
+        question = next
+        tab = "review"
+        switchMode(ReviewMode.Walk)
+        goTo(questions[next])
+        startRetry()
+        retry?.let {
+            orientation = it.color
+            it.text = i18n().t("play.mentorLab.question", "index" to next + 1, "total" to questions.size,
+                "side" to i18n().t(if (it.color == Side.White) "play.color.white" else "play.color.black"))
+        }
+    }
+
+    fun exitQuiz(completed: Boolean = false) {
+        if (!completed) solvedCount = null
+        question = -1
+        switchMode(ReviewMode.Report)
+        goTo(0)
+    }
+
     private fun endRetry() {
         val r = retry ?: return
         r.job?.cancel()
@@ -482,6 +521,12 @@ class ReviewSession(
 
     fun retryAnswer() {
         val r = retry ?: return
+        if (r.solved || r.busy) return
+        r.job?.cancel()
+        boardFen = r.move.fenBefore
+        lastMove = null
+        badges = emptyList()
+        highlights = emptyList()
         uciSquares(r.move.bestMoveUci)?.let { arrows = listOf(Arrow(it.first, it.second, BoardColors.arrowGreen)) }
         r.solved = true
         movable = Movable.None
@@ -556,7 +601,7 @@ class ReviewSession(
     private fun retryFail(r: RetryState, mv: MoveInfo, cls: String?, text: String) {
         if (cls != null) badges = listOf(Badge(mv.to, cls))
         playSound("wrong")
-        r.text = text
+        r.text = if (inQuiz) i18n().t("review.retry.tryAgain") else text
         r.kind = RetryKind.Error
         movable = Movable.None
         r.job = scope.launch {
