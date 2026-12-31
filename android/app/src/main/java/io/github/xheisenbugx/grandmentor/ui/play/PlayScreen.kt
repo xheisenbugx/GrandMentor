@@ -99,7 +99,7 @@ internal val playBackgroundScope: CoroutineScope by lazy { CoroutineScope(Superv
 
 /** Page-wide data shared by the setup and game views (web `ctx`). */
 @Stable
-class PlayCtx {
+class PlayCtx(val api: Api? = null) {
     var bots by mutableStateOf<List<Bot>>(emptyList())
     var profile by mutableStateOf<Profile?>(null)
     var stats by mutableStateOf<PlayStats?>(null)
@@ -120,7 +120,7 @@ class PlayCtx {
 private sealed interface PlayView {
     data object Loading : PlayView
     data class Failed(val message: String) : PlayView
-    data class Setup(val preselect: String?, val seq: Int) : PlayView
+    data class Setup(val preselect: String?, val seq: Int, val career: Boolean = false) : PlayView
     data class Playing(val cfg: PlayConfig, val seq: Int) : PlayView
 }
 
@@ -196,7 +196,7 @@ fun PlayScreen(match: Match) {
     val announcer = LocalAnnouncer.current
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    val ctx = remember { PlayCtx() }
+    val ctx = remember { PlayCtx(services.api) }
     var view by remember { mutableStateOf<PlayView>(PlayView.Loading) }
     var seq by remember { mutableIntStateOf(0) }
     val currentI18n by rememberUpdatedState(i18n)
@@ -256,7 +256,7 @@ fun PlayScreen(match: Match) {
             }
         }
         is PlayView.Setup -> key(v.seq) {
-            PlaySetup(ctx, v.preselect, services.local, services.settings.value.showEvalBar, onPlay = { cfg -> view = PlayView.Playing(cfg, ++seq) })
+            PlaySetup(ctx, v.preselect, services.local, services.settings.value.showEvalBar, v.career, onPlay = { cfg -> view = PlayView.Playing(cfg, ++seq) })
         }
         is PlayView.Playing -> key(v.seq) {
             val state = remember {
@@ -275,13 +275,20 @@ fun PlayScreen(match: Match) {
                     navigate = { nav.go(it) },
                     engine = { LiveEngine(scope, { currentI18n.t("common.errors.engineUnreachable") }) },
                     profile = { ctx.profile },
+                    speak = { text ->
+                        val locale = currentI18n.language.locale
+                        if (services.speech.voiceAvailable(locale) == false || !services.speech.speak(text, locale)) {
+                            toaster.show(currentI18n.t("play.mentorLab.unavailable"), ToastKind.Warning)
+                        }
+                    },
+                    silence = services.speech::cancel,
                 )
                 PlayGameState(cfg, env).also { it.onEstimate = { e -> ctx.applyEstimate(e) } }
             }
             PlayGameScreen(
                 state,
                 ctx.profile,
-                onNewBot = { id -> view = PlayView.Setup(id, ++seq) },
+                onNewBot = { id -> view = PlayView.Setup(id, ++seq, state.career && state.result != null) },
                 onRematch = { cfg -> view = PlayView.Playing(cfg, ++seq) },
             )
         }
@@ -293,7 +300,7 @@ fun PlayScreen(match: Match) {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, showEvalBar: Boolean, onPlay: (PlayConfig) -> Unit) {
+internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, showEvalBar: Boolean, career: Boolean = false, onPlay: (PlayConfig) -> Unit) {
     val toaster = LocalToaster.current
     val i18n = LocalI18n.current
     val nav = LocalNavigator.current
@@ -319,6 +326,8 @@ internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, show
     var extras by remember { mutableStateOf(prefs.extras) }
     var tcId by remember { mutableStateOf(prefs.tc) }
     var askDiscard by remember { mutableStateOf(false) }
+    var hub by remember { mutableStateOf(career) }
+    var special by remember { mutableStateOf<PlayConfig?>(null) }
     var askReplace by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -334,6 +343,7 @@ internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, show
     val previewFen = ctx.practice?.fen ?: startFen
 
     fun proceed() {
+        special?.let { onPlay(it); return }
         // A colour picked for a one-off custom position should not become the default.
         val storedColor = if (ctx.custom != null || ctx.practice != null) prefs.color else color
         local.write(PLAY_PREFS_KEY, StoredPlayPrefs.serializer(), StoredPlayPrefs(botId, storedColor, mode, opts, extras, tcId))
@@ -355,6 +365,7 @@ internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, show
 
     val sel = Selection(bot, recommended, color, mode, opts, extras, tcId)
     val handlers = SetupHandlers(
+        openHub = { hub = true },
         select = ::select,
         playNow = { id ->
             select(id)
@@ -428,6 +439,13 @@ internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, show
             onDismiss = { askDiscard = false },
         )
     }
+    if (hub && ctx.api != null) {
+        TrainingHub(ctx.api, local, bots, extras, tcId, if (career) "career" else "plan", dismiss = { hub = false }) {
+            hub = false
+            special = it
+            play()
+        }
+    }
     if (askReplace) {
         ConfirmDialog(
             title = t("play.newGame.title"),
@@ -439,7 +457,7 @@ internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, show
                 saved = null
                 proceed()
             },
-            onDismiss = { askReplace = false },
+            onDismiss = { askReplace = false; special = null },
         )
     }
 }
@@ -447,6 +465,7 @@ internal fun PlaySetup(ctx: PlayCtx, preselect: String?, local: LocalStore, show
 private data class Selection(val bot: Bot, val recommended: String?, val color: String, val mode: String, val opts: HelpOpts, val extras: Extras, val tc: String)
 
 private class SetupHandlers(
+    val openHub: () -> Unit,
     val select: (String) -> Unit,
     val playNow: (String) -> Unit,
     val setColor: (String) -> Unit,
@@ -567,6 +586,9 @@ private fun LazyListScope.setupItems(ctx: PlayCtx, saved: SavedPlayGame?, sel: S
     if (saved != null) section("resume") { ResumeCard(saved, h) }
     ctx.custom?.let { cf -> section("custom") { CustomCard(cf, h.dropCustom) } }
     ctx.practice?.let { pr -> section("practice") { PracticeCard(pr, h.dropPractice) } }
+    if (ctx.api != null) section("training") {
+        GmButton(t("play.mentorLab.hub"), h.openHub, icon = GmIcons.icon("trophy"), block = true)
+    }
     section("hero") { Hero(sel, showGreeting = !wide) }
     section("t-opp") { SectionLabel(t("play.setup.chooseOpponent")) }
     val bots = ctx.bots

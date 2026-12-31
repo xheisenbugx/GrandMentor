@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,9 +100,18 @@ fun MoveList(
     }
     if (strip) {
         val state = rememberLazyListState()
-        LaunchedEffect(current, shown.size) {
+        val stripWidth by remember(state) { derivedStateOf { state.layoutInfo.viewportSize.width } }
+        LaunchedEffect(current, shown.size, stripWidth) {
             val idx = (current - 1).coerceAtLeast(0)
-            if (idx < shown.size) state.animateScrollToItem(maxOf(0, idx - 2))
+            if (idx < shown.size) {
+                // A phone strip between navigation buttons may fit only one annotated move.
+                // Recheck its bounds after rotation, too.
+                val layout = state.layoutInfo
+                val cell = layout.visibleItemsInfo.firstOrNull { it.index == idx }
+                if (cell == null || cell.offset < 0 || cell.offset + cell.size > layout.viewportEndOffset) {
+                    state.animateScrollToItem(idx)
+                }
+            }
         }
         LazyRow(modifier.heightIn(min = 44.dp), state = state, contentPadding = PaddingValues(horizontal = Space.s2), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(shown) { i, m ->

@@ -228,6 +228,7 @@ data class SavedPlayGame(
     val drawOfferPly: Int = -99,
     val practice: SavedPractice? = null,
     val updatedAt: String? = null,
+    val training: Training? = null,
 )
 
 fun loadSavedPlayGame(local: LocalStore): SavedPlayGame? {
@@ -256,6 +257,7 @@ data class PlayConfig(
     val startFen: String,
     val practice: Practice?,
     val resume: SavedPlayGame? = null,
+    val training: Training? = null,
 )
 
 /** The recommended bot: the weakest ladder bot not beaten yet (web `recommendedId`). */

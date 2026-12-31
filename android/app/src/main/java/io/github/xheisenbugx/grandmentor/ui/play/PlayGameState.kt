@@ -31,6 +31,7 @@ import io.github.xheisenbugx.grandmentor.ui.game.ClockState
 import io.github.xheisenbugx.grandmentor.ui.game.looksLikeMove
 import io.github.xheisenbugx.grandmentor.ui.game.parseMoveText
 import io.github.xheisenbugx.grandmentor.ui.theme.BoardColors
+import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -40,7 +41,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import java.net.URLEncoder
+import kotlinx.serialization.builtins.serializer
 
 private const val MAX_THINK_MS = 6000L
 private const val BOT_CHAT_MS = 4500L
@@ -67,6 +68,8 @@ class GameEnv(
     val engine: (() -> LiveEngine?) = { null },
     val profile: () -> Profile? = { null },
     val now: () -> Long = SystemClock::elapsedRealtime,
+    val speak: (String) -> Unit = {},
+    val silence: () -> Unit = {},
     val nowIso: () -> String = { java.time.Instant.now().toString() },
 )
 
@@ -93,7 +96,14 @@ internal fun encodeQuery(v: String): String = URLEncoder.encode(v, "UTF-8").repl
 @Stable
 class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
     private val resume = cfg.resume
-    val bot: Bot = cfg.bot
+    val training = if (resume != null) resume.training else cfg.training
+    val career get() = training?.fixture != null
+    val bot: Bot = if (training?.double != null) cfg.bot.copy(name = t("play.mentorLab.twin"), greeting = "", avatar = "🪞") else cfg.bot
+    val careerLabel = if (career) env.local.progress().score(env.i18n()) else ""
+    var careerUpdate by mutableStateOf<String?>(null)
+        private set
+    var voice by mutableStateOf(env.local.read(VOICE_COACH, Boolean.serializer()) == true)
+        private set
     val userSide: Side = Side.of(cfg.userColor)
     val botSide: Side = userSide.other
     val colorChoice: String = cfg.colorChoice
@@ -288,6 +298,9 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
             env.toast(t("play.resume.restored", "name" to bot.name), ToastKind.Info)
         }
         if (!checkEnd()) {
+            training?.challenge?.let {
+                if (opts.coach && plies < it.targetPly) coachSay(t(if (it.id == starter.id) "play.mentorLab.threat" else "play.mentorLab.goal"))
+            }
             if (!userToMove) {
                 if (resume == null) botSay(bot.greeting.ifBlank { t("play.botChat.greetingBotFirst", "name" to bot.name) })
                 if (playedPlies > 0) clock?.start(botSide)
@@ -296,7 +309,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
                 if (resume == null) botSay(bot.greeting.ifBlank { t("play.botChat.greetingUserFirst", "name" to bot.name) })
                 if (playedPlies > 0) clock?.start(userSide)
                 analyzeLive()
-                if (opts.coach && playedPlies == 0) coachSay(t("play.coach.intro", "name" to bot.name))
+                if (opts.coach && playedPlies == 0 && training?.challenge == null) coachSay(t("play.coach.intro", "name" to bot.name))
             }
         }
     }
@@ -307,6 +320,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
             persist()
             ended = true
         }
+        setForeground(false)
         disposed = true
         botToken++
         botJob?.cancel()
@@ -318,8 +332,35 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
     }
 
     // ---- Coach / bot chat ---------------------------------------------------------------------
+    private var foreground = true
+    private var readManually = false
+
+    fun toggleVoice() {
+        voice = !voice
+        env.local.write(VOICE_COACH, Boolean.serializer(), voice)
+        if (voice) speakCoach() else env.silence()
+    }
+
+    fun setForeground(active: Boolean) {
+        foreground = active
+        if (!active && (readManually || voice && opts.coach)) env.silence()
+    }
+
+    private fun speakCoach() {
+        if (voice && opts.coach && result == null) readTip()
+    }
+
+    fun readTip() {
+        if (!foreground) return
+        coach?.let {
+            readManually = !voice
+            env.speak(spokenTip(it.text, env.i18n()))
+        }
+    }
+
     private fun coachSay(text: String, c: String? = null) {
         coach = CoachMsg(text, c, ++coachSeq)
+        speakCoach()
     }
 
     private fun botSay(text: String?) {
@@ -465,7 +506,8 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
     }
 
     /** The panel title: opening name, practice name, or a generic label. */
-    fun openingTitle(): String = openingName ?: practice?.name?.takeIf { it.isNotBlank() }
+    fun openingTitle(): String = training?.challenge?.let { it.topic ?: t("play.mentorLab.starter") }
+        ?: openingName ?: practice?.name?.takeIf { it.isNotBlank() }
         ?: if (customStart) t("play.custom.inGame") else if (plies > 0) t("play.game.inProgress") else t("play.game.startingPosition")
 
     // ---- Moves --------------------------------------------------------------------------------
@@ -517,6 +559,18 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
     private fun afterMove(fenBefore: String, uci: String, ply: Int, byUser: Boolean) {
         lookupOpening()
         renderPracticeNote()
+        if (byUser) training?.challenge?.takeIf { it.targetPly == ply }?.let { goal ->
+            val solution = Game.of(fenBefore, rules = env.rules)?.legal?.find { it.uci == goal.answer }
+            if (solution != null) {
+                if (uci == goal.answer) {
+                    val p = env.local.progress()
+                    env.local.saveProgress(p.copy(solved = (p.solved - goal.id + goal.id).takeLast(100)))
+                    env.toast(t("play.mentorLab.success"), ToastKind.Info)
+                } else {
+                    env.toast(t("play.mentorLab.miss", "move" to solution.san), ToastKind.Info)
+                }
+            }
+        }
         if (checkEnd()) return
         if (byUser) {
             if (opts.coach) coachExplain(fenBefore, uci, ply)
@@ -538,7 +592,8 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
         botJob = env.scope.launch {
             val t0 = env.now()
             try {
-                val bm: BotMoveResp = withTimeout(30_000) { env.api.post("/api/bot/move", BotMoveReq(bot.id, startFen, moves)) }
+                val bm: BotMoveResp = training?.move(game)?.let { BotMoveResp(uci = it, thinkMs = 650) }
+                    ?: withTimeout(30_000) { env.api.post("/api/bot/move", BotMoveReq(bot.id, startFen, moves)) }
                 if (token != botToken || disposed || result != null) return@launch
                 var wait = bm.thinkMs.coerceIn(0, MAX_THINK_MS) - (env.now() - t0)
                 clock?.let { c -> wait = minOf(wait, c.timeOf(botSide) / 40) }
@@ -572,7 +627,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
         record(next)
         next.lastMove?.let { env.announceMove(it, botSide, false) }
         pressClock(botSide)
-        bm.chat?.let { botSay(it) }
+        if (training?.double == null) bm.chat?.let { botSay(it) }
         afterMove(fenBefore, next.moves[plies - 1], plies, byUser = false)
         runPremove()
     }
@@ -880,6 +935,17 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
         else if (term == "checkmate") rememberEval(game.fen, Score(mate = 0), if (r == "1-0") Side.Black else Side.White)
         showEval(game.fen)
         val o = userOutcome()
+        if (readManually || voice && opts.coach) env.silence()
+        training?.fixture?.let { fixture ->
+            val before = env.local.progress()
+            val after = before.finish(fixture, bot.id, o)
+            env.local.saveProgress(after)
+            careerUpdate = when {
+                after.cups > before.cups -> t("play.mentorLab.champion")
+                after.season > before.season -> t("play.mentorLab.retryCup")
+                else -> after.score(env.i18n())
+            }
+        }
         if (!silent) {
             env.announce(
                 when (o) {
@@ -905,6 +971,9 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
     fun saveBody(): NewGame {
         val userName = env.profile()?.name?.takeIf { it.isNotBlank() } ?: t("play.you")
         val tags = mutableListOf("vs-bot")
+        if (career) tags += "career"
+        if (training?.double != null) tags += "double"
+        if (training?.challenge != null) tags += "training"
         if (hintsUsed > 0 || takebacksUsed > 0) tags += "assisted"
         if (opts.coach) tags += "coach"
         if (customStart) tags += "custom-position"
@@ -921,7 +990,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
             termination = termination,
             startFen = startFen,
             moves = game.moves,
-            botId = bot.id,
+            botId = if (training?.double != null) null else bot.id,
             userColor = if (userSide == Side.White) "white" else "black",
             timeControl = if (tc.id == "none") null else tc.id,
             openingName = openingName,
@@ -938,7 +1007,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
             val id = rec.id ?: return null
             savedId = id
             if (!disposed) env.toast(t("play.save.saved"), ToastKind.Success)
-            env.bgScope.launch { reportResult(id) }
+            if (training == null) env.bgScope.launch { reportResult(id) }
             id
         } catch (e: TimeoutCancellationException) {
             if (!disposed) env.toast(t("play.save.failed", "message" to t("common.errors.timeout")), ToastKind.Error)
@@ -988,7 +1057,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
         val nextColor = if (colorChoice == "random") userSide.other else userSide
         val lvl = ratingUpdate?.estimate?.botLevel
         val nextBot = if (bot.id == ADAPTIVE_ID && lvl != null) bot.copy(elo = lvl) else bot
-        return PlayConfig(nextBot, nextColor.code, colorChoice, opts, extras, tc.id, startFen, practice)
+        return PlayConfig(nextBot, nextColor.code, colorChoice, opts, extras, tc.id, startFen, practice, training = training?.takeUnless { career })
     }
 
     // ---- Persistence --------------------------------------------------------------------------
@@ -1004,6 +1073,7 @@ class PlayGameState(cfg: PlayConfig, private val env: GameEnv) {
             SavedPlayGame.serializer(),
             SavedPlayGame(
                 v = 1,
+                training = training,
                 bot = bot,
                 userColor = userSide.code.toString(),
                 colorChoice = colorChoice,

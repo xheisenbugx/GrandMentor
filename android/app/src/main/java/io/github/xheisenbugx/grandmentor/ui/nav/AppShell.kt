@@ -42,7 +42,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -77,6 +81,18 @@ import io.github.xheisenbugx.grandmentor.ui.theme.gm
 /** Width at which the sidebar replaces the bottom tab bar (the web's 860px breakpoint). */
 val SidebarBreakpoint: Dp = 860.dp
 
+// Scoped to the current entry so an outgoing screen cannot hide the next screen's navigation.
+private val LocalHideNavigation = staticCompositionLocalOf<MutableState<Boolean>?> { null }
+
+@Composable
+internal fun HideAppNavigation() {
+    val hidden = LocalHideNavigation.current ?: return
+    DisposableEffect(hidden) {
+        hidden.value = true
+        onDispose { hidden.value = false }
+    }
+}
+
 /** Page content for a matched route. Provided by the app (see `ui/Screens.kt`). */
 typealias ScreenContent = @Composable (match: Match, route: Route) -> Unit
 
@@ -102,11 +118,15 @@ fun AppShell(nav: Navigator, screen: ScreenContent) {
     CompositionLocalProvider(LocalNavigator provides nav) {
         BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
             val wide = maxWidth >= SidebarBreakpoint
+            // Use the full window here. Measuring after removing the sidebar can flip the
+            // page's layout breakpoint and cause navigation to appear and disappear.
+            val phone = minOf(maxWidth, maxHeight) < 560.dp
             val route = nav.current
+            val hidden = remember(route.id) { mutableStateOf(false) }
             val m = match(route)
             val activeNav = m?.nav ?: ""
             Row(Modifier.fillMaxSize()) {
-                if (wide) Sidebar(activeNav) { nav.tab(it) }
+                if (wide && !hidden.value) Sidebar(activeNav) { nav.tab(it) }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         AnimatedContent(
@@ -119,11 +139,13 @@ fun AppShell(nav: Navigator, screen: ScreenContent) {
                         ) { r ->
                             holder.SaveableStateProvider(r.id) {
                                 val mm = match(r)
-                                if (mm == null) NotFound(r) else screen(mm, r)
+                                CompositionLocalProvider(LocalHideNavigation provides hidden.takeIf { phone && r.id == route.id }) {
+                                    if (mm == null) NotFound(r) else screen(mm, r)
+                                }
                             }
                         }
                     }
-                    if (!wide) BottomBar(activeNav) { nav.tab(it) }
+                    if (!wide && !hidden.value) BottomBar(activeNav) { nav.tab(it) }
                 }
             }
         }

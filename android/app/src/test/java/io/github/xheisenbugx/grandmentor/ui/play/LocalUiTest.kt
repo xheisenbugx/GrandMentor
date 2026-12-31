@@ -1,25 +1,32 @@
 package io.github.xheisenbugx.grandmentor.ui.play
 
 import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xheisenbugx.grandmentor.chess.START_FEN
 import io.github.xheisenbugx.grandmentor.ui.LocalI18n
 import io.github.xheisenbugx.grandmentor.ui.theme.GrandMentorTheme
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +39,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
@@ -100,6 +106,26 @@ class LocalUiTest {
         assertEquals("8/8/8/8/8/8/8/K6k b - - 0 1", started!!.startFen)
     }
 
+    @Test fun shortPhoneKeepsFullWidthWithEvaluationAndHistory() {
+        val state = game()
+        show {
+            Box(Modifier.size(360.dp, 568.dp)) {
+                LocalGameScreen(state, onNewGame = {}, onRematch = {})
+            }
+        }
+        compose.onNodeWithContentDescription("e2, white pawn").assertWidthIsEqualTo(45.dp)
+        compose.onNodeWithContentDescription(i18n.t("local.actions.evalAria")).assertIsDisplayed().performClick()
+        compose.runOnIdle { state.onMove(FakeRules.info("e2e4")) }
+        compose.onNodeWithContentDescription(i18n.t("ui.evalbar.label")).assertWidthIsEqualTo(360.dp)
+        compose.onNodeWithContentDescription("e2, white pawn").assertWidthIsEqualTo(45.dp)
+        compose.onNodeWithContentDescription("h1, white rook").assertIsDisplayed()
+        compose.onNodeWithContentDescription(i18n.t("local.actions.flip")).assertIsDisplayed()
+        compose.onNodeWithContentDescription(i18n.t("local.nav.prev")).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(0, state.currentPly)
+        compose.onNodeWithContentDescription(i18n.t("local.nav.last")).performScrollTo().performClick()
+        assertEquals(1, state.currentPly)
+    }
+
     @Test fun takebackAsksTheOpponent() {
         val state = game()
         show { LocalGameScreen(state, onNewGame = {}, onRematch = {}) }
@@ -123,6 +149,7 @@ class LocalUiTest {
             state.onMove(FakeRules.info("e2e4"))
             state.onMove(FakeRules.info("e7e5"))
         }
+        compose.onNodeWithContentDescription(i18n.t("nav.more")).performClick()
         compose.onNodeWithContentDescription(i18n.t("local.actions.resign")).performClick()
         compose.onNodeWithText(i18n.t("local.resign.title")).assertIsDisplayed()
         compose.onNodeWithText(i18n.t("local.resign.side", "name" to "Bob")).performClick()

@@ -1088,6 +1088,34 @@ fallbacks); right-click, clicking an empty/non-target square, or `clearPremove()
 a premove selection or drag in progress survives `setPosition` / `setInteractive` (the opponent's move landing) and
 turns into a normal move if it's now legal. Pages that don't pass the new options behave exactly as before.
 
+### Android training and career
+
+The native Play screen builds a plan from `GET /api/insights` and the corresponding game
+records. Each of the top three weaknesses can supply three legal positions. A challenge starts
+one ply earlier if the recorded reply leads to the exact reviewed FEN. Otherwise it starts at
+the decision. The starter exercise is a defense of f7. The first confirmed decision earns
+credit when it matches the stored solution. The rest of the game is playable.
+
+The double learns the more frequently played side from up to 12 recent bot games out of the
+latest 40 summaries. It records at most 100 plies per game, excludes custom positions, opening
+practice and other doubles, and samples the user's moves by the first four FEN fields. Away
+from familiar positions, it mixes the adaptive bot with legal moves weighted by the user's
+piece, check, capture and reviewed error frequencies. It is an approximation.
+
+* `grandmentor.play.current.v1` accepts an optional `training` object with optional `challenge`
+  (position, side, answer and possible preceding reply), `double` (the sampled profile) and
+  `fixture` (cup and round). Missing fields preserve the ordinary game flow.
+* `grandmentor.training.v1` stores up to 100 solved position IDs, season, division, round,
+  points, cups and lifetime win/draw/loss records per rival. A three-round cup awards two
+  points for a win, one for a draw. Four points win promotion up to division three. Round
+  two uses a personal challenge. A completed fixture cannot score twice.
+* `grandmentor.voiceCoach.v1` is an opt-in boolean for automatic Android text-to-speech during
+  coached games. Tapping a speaker reads one tip without changing this preference.
+* Saved games can carry `double`, `training` or `career` tags. A double has a null `bot_id`.
+  Training hub games do not call `POST /api/adaptive/result`.
+* Interactive review uses the existing retry rules for the player's decisions (both sides
+  when unknown). A revealed solution earns no credit. The score lasts for the current review.
+
 ## Classic games
 
 Annotated library of famous public-domain games, narrated by the mentor (`#/classics`, `#/classics/:classicId`).

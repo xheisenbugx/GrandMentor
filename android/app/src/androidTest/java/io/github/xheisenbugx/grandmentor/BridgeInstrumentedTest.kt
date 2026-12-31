@@ -2,14 +2,20 @@ package io.github.xheisenbugx.grandmentor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.xheisenbugx.grandmentor.core.Bot
+import io.github.xheisenbugx.grandmentor.chess.Game
 import io.github.xheisenbugx.grandmentor.core.BackendState
+import io.github.xheisenbugx.grandmentor.core.Bot
 import io.github.xheisenbugx.grandmentor.core.EngineSession
 import io.github.xheisenbugx.grandmentor.core.Health
 import io.github.xheisenbugx.grandmentor.core.Language
-import io.github.xheisenbugx.grandmentor.core.errorText
 import io.github.xheisenbugx.grandmentor.core.SearchInfo
+import io.github.xheisenbugx.grandmentor.core.errorText
 import io.github.xheisenbugx.grandmentor.core.get
+import io.github.xheisenbugx.grandmentor.ui.analysis.GameRecord
+import io.github.xheisenbugx.grandmentor.ui.play.Training
+import io.github.xheisenbugx.grandmentor.ui.play.learnDouble
+import io.github.xheisenbugx.grandmentor.ui.play.starter
+import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -64,6 +70,25 @@ class BridgeInstrumentedTest {
         assertTrue(g.state.checkmate)
         assertEquals("Qxf7#", g.history.last().san)
         assertEquals(20, io.github.xheisenbugx.grandmentor.chess.Game.of()!!.legal.size)
+    }
+
+    @Test fun trainingPlaysRealLegalMoves() {
+        val board = Game.of(starter.fen)!!
+        val position = board.play(Training(starter).move(board)!!)!!
+        assertEquals(starter.side, position.turn.code)
+        assertTrue(position.play("g8f6")!!.play("h5f7")!!.state.checkmate)
+        assertTrue(position.play(starter.answer)!!.legal.none { it.san == "Qxf7#" })
+
+        val record = GameRecord(userColor = "white", moves = listOf("f2f4", "d7d5", "g1f3"))
+        val profile = learnDouble(listOf(record))!!
+        assertEquals("f2f4", profile.choose(Game.of()!!))
+        assertEquals("g1f3", profile.choose(Game.of(moves = record.moves.take(2))!!))
+        val unseen = Game.of(moves = listOf("f2f4", "c7c5"))!!
+        val rng = Random(47)
+        val choices = List(100) { profile.choose(unseen, rng) }
+        assertTrue(choices.any { it == null })
+        assertTrue(choices.any { it != null })
+        assertTrue(choices.filterNotNull().all { unseen.findLegal(it) != null })
     }
 
     @Test fun liveAnalysisFindsAMove() = runBlocking {

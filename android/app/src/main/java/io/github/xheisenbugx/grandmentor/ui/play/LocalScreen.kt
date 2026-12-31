@@ -98,7 +98,6 @@ import io.github.xheisenbugx.grandmentor.ui.components.ToastKind
 import io.github.xheisenbugx.grandmentor.ui.game.Captures
 import io.github.xheisenbugx.grandmentor.ui.game.ClockFace
 import io.github.xheisenbugx.grandmentor.ui.game.ClockTicker
-import io.github.xheisenbugx.grandmentor.ui.game.EvalBar
 import io.github.xheisenbugx.grandmentor.ui.game.ListedMove
 import io.github.xheisenbugx.grandmentor.ui.game.MoveInput
 import io.github.xheisenbugx.grandmentor.ui.game.MoveList
@@ -580,11 +579,49 @@ fun LocalGameScreen(state: LocalGameState, onNewGame: () -> Unit, onRematch: (Lo
         onRematch = { onRematch(state.rematchConfig()) },
     )
 
-    FixedPage {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (useWideGame(maxWidth, maxHeight)) LocalWide(state, actions, maxWidth, maxHeight) else LocalPhone(state, actions, maxWidth)
-        }
-    }
+    val ply = state.currentPly
+    val fen = state.fenAt(ply)
+    val caps = remember(fen) { captures(fen) }
+    GamePage(
+        orientation = state.orientation,
+        score = state.evalScore,
+        mateWinner = state.evalMateWinner,
+        showEval = state.opts.evalBar,
+        detailsKey = state.currentPly,
+        onBack = onNewGame,
+        allowFocus = state.result == null && state.isLive,
+        player = { side, compact, _ -> LocalBar(state, side, caps, compact) },
+        board = { boardSize, _ ->
+            val prefs = LocalBoardPrefs.current
+            val canMove = state.canMove
+            ChessBoard(
+                fen = fen,
+                modifier = Modifier.size(boardSize).shadow(4.dp, RoundedCornerShape(Radius.xs)).clip(RoundedCornerShape(Radius.xs)),
+                orientation = state.orientation,
+                legalMoves = if (canMove) state.game.legal else emptyList(),
+                onMove = { state.onMove(it) },
+                lastMove = state.lastMoveAt(ply),
+                inCheck = state.checkAt(ply),
+                prefs = prefs.copy(showLegal = state.opts.showLegal),
+            )
+        },
+        details = {
+            TurnBanner(state, compact = true)
+            if (state.result != null) {
+                LocalAfter(state, actions)
+            } else {
+                LocalMoveEntry(state)
+                if (state.plies == 0) Text(t("local.game.noMoves"), color = gm.textSubtle, fontSize = FontSize.sm)
+            }
+        },
+        history = { PhoneMoves(state.game.history.map { ListedMove(it.san) }, state.currentPly, state::goto, state.startFen, "local") },
+        controls = { if (state.result == null) LocalControls(state, actions, phone = true) },
+        widePanel = {
+            TurnBanner(state, compact = false)
+            GamePanel(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp)) { LocalMovesPanel(state) }
+            LocalControls(state, actions, phone = false)
+        },
+    )
 
     if (confirmNew) {
         ConfirmDialog(
@@ -605,69 +642,6 @@ fun LocalGameScreen(state: LocalGameState, onNewGame: () -> Unit, onRematch: (Lo
 }
 
 @Composable
-private fun LocalPhone(state: LocalGameState, actions: LocalActions, width: Dp) {
-    val evalW = if (state.opts.evalBar) 26.dp + 8.dp else 0.dp
-    val board = width - 24.dp - evalW
-    val small = width < 560.dp
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.s3, vertical = Space.s2),
-        verticalArrangement = Arrangement.spacedBy(Space.s2),
-    ) {
-        LocalBoardColumn(state, board, compact = true)
-        Spacer(Modifier.height(4.dp))
-        TurnBanner(state, compact = true)
-        GamePanel(Modifier.fillMaxWidth()) { LocalMovesPanel(state, strip = true, showHeader = !small) }
-        LocalControls(state, actions, columns = 6, iconOnly = small)
-        Spacer(Modifier.height(Space.s4))
-    }
-}
-
-@Composable
-private fun LocalWide(state: LocalGameState, actions: LocalActions, width: Dp, height: Dp) {
-    val evalW = if (state.opts.evalBar) 26.dp else 0.dp
-    val (board, panelW, panelH, pad, gap) = wideGameMetrics(width, height, evalW)
-    Row(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = Space.s4),
-        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) { LocalBoardColumn(state, board, compact = false) }
-        Column(Modifier.width(panelW).height(panelH), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-            TurnBanner(state, compact = false)
-            GamePanel(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp)) { LocalMovesPanel(state, strip = false, showHeader = true) }
-            LocalControls(state, actions, columns = 3, iconOnly = false)
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.LocalBoardColumn(state: LocalGameState, boardSize: Dp, compact: Boolean) {
-    val ply = state.currentPly
-    val fen = state.fenAt(ply)
-    val caps = remember(fen) { captures(fen) }
-    val totalW = boardSize + if (state.opts.evalBar) 26.dp + 8.dp else 0.dp
-    val prefs = LocalBoardPrefs.current
-    Box(Modifier.width(totalW)) { LocalBar(state, state.orientation.other, caps, compact) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.opts.evalBar) {
-            EvalBar(state.evalScore, Modifier.width(26.dp).height(boardSize), orientation = state.orientation, mateWinner = state.evalMateWinner)
-        }
-        val canMove = state.canMove
-        ChessBoard(
-            fen = fen,
-            modifier = Modifier.size(boardSize).shadow(4.dp, RoundedCornerShape(Radius.xs)).clip(RoundedCornerShape(Radius.xs)),
-            orientation = state.orientation,
-            legalMoves = if (canMove) state.game.legal else emptyList(),
-            onMove = { state.onMove(it) },
-            lastMove = state.lastMoveAt(ply),
-            inCheck = state.checkAt(ply),
-            prefs = prefs.copy(showLegal = state.opts.showLegal),
-        )
-    }
-    Box(Modifier.width(totalW)) { LocalBar(state, state.orientation, caps, compact) }
-}
-
-@Composable
 private fun LocalBar(state: LocalGameState, side: Side, caps: Map<Side, Captures>, compact: Boolean) {
     val c = gm
     val isTurn = state.isLive && state.result == null && state.turn == side
@@ -679,7 +653,7 @@ private fun LocalBar(state: LocalGameState, side: Side, caps: Map<Side, Captures
             .clip(shape)
             .then(if (isTurn) Modifier.background(c.primarySoft).border(1.dp, mix(c.primary, 0.45f, Color.Transparent), shape) else Modifier)
             .padding(horizontal = Space.s2),
-        caps = caps.getValue(side),
+        caps = caps.getValue(side).takeIf { it.groups.isNotEmpty() || it.lead > 0 },
         compact = compact,
         extra = {
             if (isTurn) {
@@ -771,17 +745,15 @@ private fun TurnIcon(icon: String, tint: Color, size: Dp) {
 }
 
 @Composable
-private fun ColumnScope.LocalMovesPanel(state: LocalGameState, strip: Boolean, showHeader: Boolean) {
+private fun ColumnScope.LocalMovesPanel(state: LocalGameState) {
     val c = gm
     val i18n = LocalI18n.current
-    if (showHeader) {
-        PanelHeader("list") {
-            Text(t("local.game.moves"), fontWeight = FontWeight.SemiBold, color = c.text)
-            Spacer(Modifier.weight(1f))
-            WrapRow(hGap = Space.s1, vGap = 2.dp) {
-                if (state.tc.id != "none") GmBadge(tcLabel(i18n, state.tc, "local"), icon = GmIcons.icon("clock"))
-                if (state.customStart) GmBadge(t("local.game.customBadge"), colors = Badges.info())
-            }
+    PanelHeader("list") {
+        Text(t("local.game.moves"), fontWeight = FontWeight.SemiBold, color = c.text)
+        Spacer(Modifier.weight(1f))
+        WrapRow(hGap = Space.s1, vGap = 2.dp) {
+            if (state.tc.id != "none") GmBadge(tcLabel(i18n, state.tc, "local"), icon = GmIcons.icon("clock"))
+            if (state.customStart) GmBadge(t("local.game.customBadge"), colors = Badges.info())
         }
     }
     val moves = state.game.history.map { ListedMove(it.san) }
@@ -790,10 +762,9 @@ private fun ColumnScope.LocalMovesPanel(state: LocalGameState, strip: Boolean, s
         moves,
         current = state.currentPly,
         onSelect = { state.goto(it) },
-        modifier = if (strip) Modifier.fillMaxWidth().padding(horizontal = Space.s2, vertical = Space.s1) else Modifier.fillMaxWidth().weight(1f).padding(top = Space.s2),
+        modifier = Modifier.fillMaxWidth().weight(1f).padding(top = Space.s2),
         startColorBlack = start.getOrNull(1) == "b",
         startMoveNumber = start.getOrNull(5)?.toIntOrNull() ?: 1,
-        strip = strip,
         emptyText = t("local.game.noMoves"),
     )
     NavToolbar(
@@ -806,42 +777,41 @@ private fun ColumnScope.LocalMovesPanel(state: LocalGameState, strip: Boolean, s
 }
 
 @Composable
-private fun LocalControls(state: LocalGameState, actions: LocalActions, columns: Int, iconOnly: Boolean) {
-    val c = gm
+private fun LocalMoveEntry(state: LocalGameState) {
     val i18n = LocalI18n.current
-    if (state.result != null) {
-        LocalAfter(state, actions)
-        return
-    }
     MoveInput(
         legal = if (state.canMove) state.game.legal else emptyList(),
         onMove = { state.onMove(it) },
         blocked = { if (!state.canMove) i18n.t("a11y.moveInput.notNow") else null },
     )
-    val ids = listOf("takeback", "draw", "resign", "flip", "eval", "new")
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-        for (row in ids.chunked(columns)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-                for (id in row) {
-                    val m = Modifier.weight(1f)
-                    when (id) {
-                        "takeback" -> ActionButton("undo", t("local.actions.takeback"), { state.onTakeback() }, m, enabled = state.canTakeback, description = t("local.actions.takebackAria"), compact = iconOnly)
-                        "draw" -> ActionButton("handshake", t("local.actions.draw"), { state.onOfferDraw() }, m, enabled = state.canDraw, description = t("local.actions.drawAria"), compact = iconOnly)
-                        "resign" -> ActionButton("flag", t("local.actions.resign"), { state.onResign() }, m, enabled = state.canResign, compact = iconOnly)
-                        "flip" -> ActionButton("flip", t("local.actions.flip"), { state.flip() }, m, compact = iconOnly)
-                        "eval" -> ActionButton(
-                            "chart", t("local.actions.eval"), { state.toggleEval() }, m,
-                            iconTint = if (state.opts.evalBar) c.primaryText else null,
-                            outline = if (state.opts.evalBar) c.primary else null,
-                            description = t("local.actions.evalAria"), compact = iconOnly,
-                        )
-                        "new" -> ActionButton("plus", t("local.actions.newGame"), actions.onNew, m, description = t("local.actions.newGameAria"), compact = iconOnly)
-                    }
-                }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+}
+
+@Composable
+private fun LocalControls(state: LocalGameState, actions: LocalActions, phone: Boolean) {
+    val c = gm
+    if (state.result != null) {
+        LocalAfter(state, actions)
+        return
     }
+    if (!phone) LocalMoveEntry(state)
+    GameButtons(
+        phone,
+        main = listOf(
+            GameAction("undo", t("local.actions.takeback"), state::onTakeback, enabled = state.canTakeback, description = t("local.actions.takebackAria")),
+            GameAction("flip", t("local.actions.flip"), state::flip),
+            GameAction(
+                "chart", t("local.actions.eval"), state::toggleEval,
+                tint = if (state.opts.evalBar) c.primaryText else null,
+                outline = if (state.opts.evalBar) c.primary else null,
+                description = t("local.actions.evalAria"),
+            ),
+        ),
+        other = listOf(
+            GameAction("handshake", t("local.actions.draw"), state::onOfferDraw, enabled = state.canDraw, description = t("local.actions.drawAria")),
+            GameAction("flag", t("local.actions.resign"), state::onResign, enabled = state.canResign),
+            GameAction("plus", t("local.actions.newGame"), actions.onNew, description = t("local.actions.newGameAria")),
+        ),
+    )
 }
 
 @Composable
